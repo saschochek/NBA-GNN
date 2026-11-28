@@ -1,0 +1,8 @@
+FROM nvcr.io/nvidia/dgl:25.05-py3@sha256:782aeceaa7a90283ec65f64ceb8ca1c83a1afe18641487ca82987093e96d1526
+
+RUN python -m pip install --no-cache-dir \
+      numpy==1.26.4 torch-geometric==2.7.0 scikit-learn==1.6.1 \
+      PyYAML==6.0.2 tqdm==4.67.1 \
+    && python -m pip install --no-cache-dir --no-index --only-binary=:all: \
+      --find-links https://data.pyg.org/whl/torch-2.8.0+cu129.html \
+      'torch-scatter==2.1.2+pt28cu129'
