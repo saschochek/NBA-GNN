@@ -1,0 +1,11 @@
+# Raw training outputs and downloaded datasets
+/runs/
+/results2/
+/node_classification/results2/
+/DATA/
+/node_classification/DATA/
+
+# Local Python files
+.venv/
+__pycache__/
+*.py[cod]
