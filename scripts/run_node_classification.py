@@ -13,9 +13,33 @@ def main():
     parser.add_argument("--variant", choices=["gcn", "nbtm"], required=True)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--docker", action="store_true")
+    parser.add_argument("--profile", choices=["smoke", "reference"], default="smoke")
+    parser.add_argument("--dry-run", action="store_true", help="Print settings and exit.")
     args = parser.parse_args()
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", args.owner):
         parser.error("--owner must use lowercase letters, digits, underscores, or hyphens")
+
+    repo = Path(__file__).resolve().parents[1]
+    if args.profile == "reference":
+        hidden_dim = 512
+        num_runs = 10
+        num_steps = 2000 if args.variant == "gcn" else 100
+    else:
+        hidden_dim, num_runs, num_steps = 32, 1, 2
+
+    name = f"cora-{args.variant}-{args.profile}"
+    training_args = [
+        "--dataset", "cora", "--model", "GCN", "--device", args.device,
+        "--num_layers", "3", "--hidden_dim", str(hidden_dim),
+        "--num_runs", str(num_runs), "--num_steps", str(num_steps),
+        "--name", name,
+    ]
+    if args.variant == "nbtm":
+        training_args.append("--nbtm")
+
+    if args.dry_run:
+        print(" ".join(training_args))
+        return
 
     repo = Path(__file__).resolve().parents[1]
     commit = subprocess.check_output(
@@ -24,16 +48,7 @@ def main():
 
     owner_dir = repo / "runs" / args.owner
     owner_dir.mkdir(parents=True, exist_ok=True)
-    run_dir = Path(mkdtemp(prefix=f"cora-{args.variant}-smoke-", dir=owner_dir))
-
-    training_args = [
-        "--dataset", "cora", "--model", "GCN", "--device", args.device,
-        "--num_layers", "3", "--hidden_dim", "32",
-        "--num_runs", "1", "--num_steps", "2",
-        "--name", f"cora-{args.variant}-smoke",
-    ]
-    if args.variant == "nbtm":
-        training_args.append("--nbtm")
+    run_dir = Path(mkdtemp(prefix=f"{name}-", dir=owner_dir))
 
     if args.docker:
         command = [
