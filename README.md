@@ -1,6 +1,6 @@
 # NBA-GNN reproduction
 
-Team reproduction of [Non-backtracking Graph Neural Networks](https://arxiv.org/abs/2310.07430), based on the [authors’ code](https://github.com/seonghyun26/nba-gnn). The shared launcher currently covers Cora node classification. LRGB uses a separate environment.
+Team reproduction of [Non-backtracking Graph Neural Networks](https://arxiv.org/abs/2310.07430), based on the [authors’ code](https://github.com/seonghyun26/nba-gnn). The launcher covers the three released GCN configurations across all six Table 3 datasets. LRGB uses a separate environment.
 
 ## Quick start
 
@@ -19,13 +19,21 @@ python .\scripts\run_node_classification.py --owner [your name] --variant gcn --
 python scripts/run_node_classification.py --owner [your name] --variant gcn --device cpu
 ```
 
-## Cora run options
+## Table 3 run options
 
+- `--dataset` accepts `cora` (default), `citeseer`, `pubmed`, `texas`, `wisconsin`, and `cornell`.
 - `--variant gcn` selects the plain GCN baseline.
 - `--variant nbtm` selects the released `--nbtm` implementation.
+- `--variant nbtm --lap-pe` selects GCN + NBA + LapPE with `PE_k=5`.
 - `--profile smoke` is the default and runs two training steps.
-- `--profile reference` uses the authors’ saved Cora arguments. It runs 10 repeats with 2,000 steps for `gcn` or 100 steps for `nbtm`.
+- `--profile reference` uses three layers, hidden width 512, and ten predefined splits with the step budgets below.
 - `--dry-run` prints the training arguments and exits. Preview the reference profile before launching it.
+
+| Dataset | Plain GCN steps per split | NBA or NBA + LapPE steps per split |
+| --- | ---: | ---: |
+| Cora, CiteSeer | 2,000 | 100 |
+| PubMed | 1,000 | 1,000 |
+| Texas, Wisconsin, Cornell | 100 | 100 |
 
 Each invocation creates a new folder under `runs/<name>/` with `run.json`, `args.yaml`, and `metrics.yaml`. Git ignores raw runs. The authors’ reference files are in `node_classification/results/`.
 

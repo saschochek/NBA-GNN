@@ -10,7 +10,9 @@ from tempfile import mkdtemp
 def main():
     parser = argparse.ArgumentParser(description="Run a node-classification smoke test or reference configuration.")
     parser.add_argument("--owner", required=True, help="Your name in lowercase.")
-    parser.add_argument("--dataset", choices=["cora", "wisconsin"], default="cora")
+    parser.add_argument(
+        "--dataset", choices=["cora", "citeseer", "pubmed", "texas", "wisconsin", "cornell"], default="cora"
+    )
     parser.add_argument("--variant", choices=["gcn", "nbtm"], required=True)
     parser.add_argument(
         "--lap-pe", action="store_true", help="Enable LapPE for the released NBA configuration."
@@ -22,13 +24,17 @@ def main():
     args = parser.parse_args()
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", args.owner):
         parser.error("--owner must use lowercase letters, digits, underscores, or hyphens")
-    if args.lap_pe and (args.dataset != "cora" or args.variant != "nbtm"):
-        parser.error("--lap-pe currently supports only --dataset cora with --variant nbtm")
+    if args.lap_pe and args.variant != "nbtm":
+        parser.error("--lap-pe requires --variant nbtm")
 
     if args.profile == "reference":
         hidden_dim = 512
         num_runs = 10
-        num_steps = 2000 if args.dataset == "cora" and args.variant == "gcn" else 100
+        num_steps = 100
+        if args.dataset == "pubmed":
+            num_steps = 1000
+        elif args.dataset in ("cora", "citeseer") and args.variant == "gcn":
+            num_steps = 2000
     else:
         hidden_dim, num_runs, num_steps = 32, 1, 2
 
