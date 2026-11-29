@@ -8,9 +8,12 @@ from tempfile import mkdtemp
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Run a short Cora smoke test.")
+    parser = argparse.ArgumentParser(description="Run a Cora smoke test or reference configuration.")
     parser.add_argument("--owner", required=True, help="Your name in lowercase.")
     parser.add_argument("--variant", choices=["gcn", "nbtm"], required=True)
+    parser.add_argument(
+        "--lap-pe", action="store_true", help="Enable LapPE for the released NBA configuration."
+    )
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--docker", action="store_true")
     parser.add_argument("--profile", choices=["smoke", "reference"], default="smoke")
@@ -18,8 +21,9 @@ def main():
     args = parser.parse_args()
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", args.owner):
         parser.error("--owner must use lowercase letters, digits, underscores, or hyphens")
+    if args.lap_pe and args.variant != "nbtm":
+        parser.error("--lap-pe requires --variant nbtm; only that LapPE reference is available")
 
-    repo = Path(__file__).resolve().parents[1]
     if args.profile == "reference":
         hidden_dim = 512
         num_runs = 10
@@ -27,7 +31,8 @@ def main():
     else:
         hidden_dim, num_runs, num_steps = 32, 1, 2
 
-    name = f"cora-{args.variant}-{args.profile}"
+    variant_name = f"{args.variant}-lappe" if args.lap_pe else args.variant
+    name = f"cora-{variant_name}-{args.profile}"
     training_args = [
         "--dataset", "cora", "--model", "GCN", "--device", args.device,
         "--num_layers", "3", "--hidden_dim", str(hidden_dim),
@@ -36,6 +41,8 @@ def main():
     ]
     if args.variant == "nbtm":
         training_args.append("--nbtm")
+    if args.lap_pe:
+        training_args.extend(["--PE", "--PE_k", "5"])
 
     if args.dry_run:
         print(" ".join(training_args))
