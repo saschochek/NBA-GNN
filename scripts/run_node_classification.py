@@ -8,8 +8,9 @@ from tempfile import mkdtemp
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Run a Cora smoke test or reference configuration.")
+    parser = argparse.ArgumentParser(description="Run a node-classification smoke test or reference configuration.")
     parser.add_argument("--owner", required=True, help="Your name in lowercase.")
+    parser.add_argument("--dataset", choices=["cora", "wisconsin"], default="cora")
     parser.add_argument("--variant", choices=["gcn", "nbtm"], required=True)
     parser.add_argument(
         "--lap-pe", action="store_true", help="Enable LapPE for the released NBA configuration."
@@ -21,20 +22,20 @@ def main():
     args = parser.parse_args()
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", args.owner):
         parser.error("--owner must use lowercase letters, digits, underscores, or hyphens")
-    if args.lap_pe and args.variant != "nbtm":
-        parser.error("--lap-pe requires --variant nbtm; only that LapPE reference is available")
+    if args.lap_pe and (args.dataset != "cora" or args.variant != "nbtm"):
+        parser.error("--lap-pe currently supports only --dataset cora with --variant nbtm")
 
     if args.profile == "reference":
         hidden_dim = 512
         num_runs = 10
-        num_steps = 2000 if args.variant == "gcn" else 100
+        num_steps = 2000 if args.dataset == "cora" and args.variant == "gcn" else 100
     else:
         hidden_dim, num_runs, num_steps = 32, 1, 2
 
     variant_name = f"{args.variant}-lappe" if args.lap_pe else args.variant
-    name = f"cora-{variant_name}-{args.profile}"
+    name = f"{args.dataset}-{variant_name}-{args.profile}"
     training_args = [
-        "--dataset", "cora", "--model", "GCN", "--device", args.device,
+        "--dataset", args.dataset, "--model", "GCN", "--device", args.device,
         "--num_layers", "3", "--hidden_dim", str(hidden_dim),
         "--num_runs", str(num_runs), "--num_steps", str(num_steps),
         "--name", name,
