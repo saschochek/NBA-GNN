@@ -8,26 +8,29 @@ from tempfile import mkdtemp
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Run a node-classification smoke test or reference configuration.")
+    parser = argparse.ArgumentParser(description="Run a node-classification configuration.")
     parser.add_argument("--owner", required=True, help="Your name in lowercase.")
     parser.add_argument(
         "--dataset", choices=["cora", "citeseer", "pubmed", "texas", "wisconsin", "cornell"], default="cora"
     )
     parser.add_argument("--variant", choices=["gcn", "nbtm"], required=True)
     parser.add_argument(
-        "--lap-pe", action="store_true", help="Enable LapPE for the released NBA configuration."
+        "--lap-pe", action="store_true", help="Enable Laplacian positional encoding."
     )
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--docker", action="store_true")
-    parser.add_argument("--profile", choices=["smoke", "reference"], default="smoke")
+    parser.add_argument("--profile", choices=["smoke", "reference", "reconstructed"], default="smoke")
     parser.add_argument("--dry-run", action="store_true", help="Print settings and exit.")
     args = parser.parse_args()
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", args.owner):
         parser.error("--owner must use lowercase letters, digits, underscores, or hyphens")
-    if args.lap_pe and args.variant != "nbtm":
-        parser.error("--lap-pe requires --variant nbtm")
+    gcn_with_lap_pe = args.variant == "gcn" and args.lap_pe
+    if args.profile == "reconstructed" and not gcn_with_lap_pe:
+        parser.error("--profile reconstructed requires --variant gcn --lap-pe")
+    if args.profile == "reference" and gcn_with_lap_pe:
+        parser.error("plain GCN + LapPE uses --profile reconstructed")
 
-    if args.profile == "reference":
+    if args.profile != "smoke":
         hidden_dim = 512
         num_runs = 10
         num_steps = 100
