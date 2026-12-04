@@ -13,7 +13,7 @@ import pickle
 class Dataset:
     def __init__(self, name, add_self_loops=False, device='cpu', use_sgc_features=False, use_identity_features=False,
                  use_adjacency_features=False, do_not_use_original_features=False, nbtm=False, PE=False, PE_k=5,
-                 *, strict_nbtm=False):
+                 *, strict_nbtm=False, allow_leaf_reversals=False):
 
         if do_not_use_original_features and not any([use_sgc_features, use_identity_features, use_adjacency_features]):
             raise ValueError('If original node features are not used, at least one of the arguments '
@@ -66,7 +66,8 @@ class Dataset:
         if nbtm: 
             print(f'preparing for non-backtraking GNN.. ')
             graph, node_features, labels = self.nbtm_processing(
-                name, PE, graph, node_features, labels, strict=strict_nbtm
+                name, PE, graph, node_features, labels, strict=strict_nbtm,
+                allow_leaf_reversals=allow_leaf_reversals,
             )
 
         num_classes = len(labels.unique())
@@ -184,10 +185,14 @@ class Dataset:
         return node_features
     
     @staticmethod
-    def nbtm_processing(name, PE, graph, node_features, labels, *, strict=False):
+    def nbtm_processing(name, PE, graph, node_features, labels, *, strict=False, allow_leaf_reversals=False):
+        if allow_leaf_reversals and not strict:
+            raise ValueError('The leaf exception requires strict mode.')
         if not os.path.exists('nbtm'):
             os.makedirs('nbtm')
         suffix = '_strict' if strict else ''
+        if allow_leaf_reversals:
+            suffix += '_leaf'
         file_name = os.path.join('nbtm', f'{name.replace("-", "_")}_{PE}{suffix}.pickle')
         if os.path.isfile(file_name):
             with open(file_name, 'rb') as f:
@@ -199,6 +204,12 @@ class Dataset:
             node_edges = graph.edges()[0]
             neighbor_edges = graph.edges()[1]
             num_edges = graph.edges()[0].size(dim=0)
+            leaf_incoming = None
+            if allow_leaf_reversals:
+                non_self = node_edges != neighbor_edges
+                pairs = torch.stack((node_edges[non_self], neighbor_edges[non_self]), dim=1).unique(dim=0)
+                neighbor_counts = torch.bincount(pairs[:, 0].long(), minlength=graph.num_nodes())
+                leaf_incoming = non_self & (neighbor_counts[neighbor_edges.long()] == 1)
 
             node_x = torch.index_select(node_features, 0, node_edges)
             neighbor_x = torch.index_select(node_features, 0, neighbor_edges)
@@ -209,7 +220,7 @@ class Dataset:
             for j in tqdm(range(num_edges)):
                 end_point = neighbor_edges[j]
                 continuations = node_edges == end_point
-                if strict:
+                if strict and (leaf_incoming is None or not leaf_incoming[j]):
                     continuations &= neighbor_edges != node_edges[j]
                 neighbors = continuations.nonzero().reshape(1, -1)
                 j_edge = torch.cat((j*torch.ones_like(neighbors),neighbors), axis=0)

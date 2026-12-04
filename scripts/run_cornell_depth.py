@@ -14,8 +14,11 @@ from uuid import uuid4
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--owner', required=True)
-    parser.add_argument('--dataset', choices=('cornell', 'wisconsin'), default='cornell')
-    parser.add_argument('--smoke', action='store_true', help='Run both four-layer models for two steps on one split.')
+    parser.add_argument('--dataset', choices=('cornell', 'wisconsin', 'texas', 'cora'), default='cornell')
+    parser.add_argument('--smoke', action='store_true', help='Run two steps on one split at depth four.')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--leaf-only', action='store_true', help='Run the leaf exception at depth four.')
+    modes.add_argument('--leaf-study', action='store_true', help='Run all three transition rules at depth four.')
     raw_options = parser.add_mutually_exclusive_group()
     raw_options.add_argument('--raw-dir', type=Path, help='Reuse the raw files from an existing dataset download.')
     raw_options.add_argument('--cornell-raw', type=Path, help='Alias for --raw-dir when using Cornell.')
@@ -30,16 +33,21 @@ def main():
 
     repo = Path(__file__).resolve().parents[1]
     profile = 'smoke' if args.smoke else 'full'
+    experiment = 'leaf' if args.leaf_only or args.leaf_study else 'depth'
     timestamp = datetime.now().strftime('%Y%m%d-%H%M%S')
-    run_dir = repo / 'runs' / args.owner / f'{args.dataset}-depth-{profile}-{timestamp}-{uuid4().hex[:6]}'
+    run_dir = repo / 'runs' / args.owner / f'{args.dataset}-{experiment}-{profile}-{timestamp}-{uuid4().hex[:6]}'
     run_dir.mkdir(parents=True)
     if raw_dir is not None:
-        shutil.copytree(raw_dir, run_dir / 'DATA' / args.dataset / 'raw')
+        dataset_dir = run_dir / 'DATA' / args.dataset
+        if args.dataset == 'cora':
+            dataset_dir /= 'geom-gcn'
+        shutil.copytree(raw_dir, dataset_dir / 'raw')
     commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=repo, text=True).strip()
     patch = subprocess.check_output(['git', 'diff', 'HEAD', '--', 'node_classification'], cwd=repo)
     (run_dir / 'trainer.patch').write_bytes(patch)
     (run_dir / 'run.json').write_text(json.dumps({
         'git_commit': commit,
+        'experiment': experiment,
         'profile': profile,
         'dataset': args.dataset,
         f'{args.dataset}_raw': str(raw_dir.resolve()) if raw_dir is not None else None,
@@ -54,9 +62,16 @@ def main():
         '-u', '-B', '/repo/node_classification/main.py',
     ]
     num_steps, num_splits = (2, 1) if args.smoke else (100, 10)
-    for depth in (4,) if args.smoke else (2, 4, 8):
+    depths = (4,) if args.smoke or experiment == 'leaf' else (2, 4, 8)
+    if args.leaf_only:
+        rules = ('leaf',)
+    elif args.leaf_study:
+        rules = ('allowed', 'strict', 'leaf')
+    else:
+        rules = ('allowed', 'strict')
+    for depth in depths:
         initializations = []
-        for rule in ('allowed', 'strict'):
+        for rule in rules:
             name = f'depth-{depth}-{rule}'
             command = [
                 *docker_args, '--dataset', args.dataset, '--model', 'SAGE', '--nbtm',
@@ -65,8 +80,10 @@ def main():
                 '--weight_decay', '0', '--num_steps', str(num_steps), '--num_runs', str(num_splits),
                 '--seed', '0', '--seed-per-split', '--name', name, '--save_dir', '/work/outputs',
             ]
-            if rule == 'strict':
+            if rule in ('strict', 'leaf'):
                 command.append('--strict-nbtm')
+            if rule == 'leaf':
+                command.append('--allow-leaf-reversals')
             metadata = {'command': command}
             metadata_path = run_dir / f'{name}.json'
             metadata_path.write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf-8')
@@ -85,9 +102,10 @@ def main():
                 raise SystemExit(f'{name} did not record all {num_splits} initializations.')
             initializations.append(initialization)
             print(f'Finished {name} in {metadata["wall_seconds"]:.1f}s', flush=True)
-        if initializations[0] != initializations[1]:
-            raise SystemExit(f'The initializations differed at depth {depth}. See {run_dir}')
-        print(f'Verified matched initializations at depth {depth}.', flush=True)
+        if len(rules) > 1:
+            if any(record != initializations[0] for record in initializations[1:]):
+                raise SystemExit(f'The initializations differed at depth {depth}. See {run_dir}')
+            print(f'Verified matched initializations at depth {depth}.', flush=True)
 
 
 if __name__ == '__main__':

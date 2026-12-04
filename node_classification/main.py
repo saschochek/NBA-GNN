@@ -24,6 +24,8 @@ def get_args():
     parser.add_argument('--nbtm', action='store_true', help='Apply non-backtracking architecture')
     parser.add_argument('--strict-nbtm', action='store_true',
                         help='Exclude immediate reversals in the edge-based architecture')
+    parser.add_argument('--allow-leaf-reversals', action='store_true',
+                        help='Allow immediate reversals at nodes with one outgoing non-self neighbor')
     parser.add_argument('--PE', action='store_true', help='Apply Laplacian positional encoding')
     parser.add_argument('--PE_k', type=int, default=5)
     parser.add_argument('--num_layers', type=int, default=5)
@@ -61,6 +63,8 @@ def get_args():
     args = parser.parse_args()
     if args.strict_nbtm and not args.nbtm:
         parser.error('--strict-nbtm requires --nbtm')
+    if args.allow_leaf_reversals and not args.strict_nbtm:
+        parser.error('--allow-leaf-reversals requires --strict-nbtm')
 
     if args.name is None:
         args.name = args.model
@@ -107,7 +111,8 @@ def main():
                       nbtm=args.nbtm, 
                       PE=args.PE, 
                       PE_k=args.PE_k,
-                      strict_nbtm=args.strict_nbtm)
+                      strict_nbtm=args.strict_nbtm,
+                      allow_leaf_reversals=args.allow_leaf_reversals)
 
     logger = Logger(args, metric=dataset.metric, num_data_splits=dataset.num_data_splits)
     if args.seed_per_split:
