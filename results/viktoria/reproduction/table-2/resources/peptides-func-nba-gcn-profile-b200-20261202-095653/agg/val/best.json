@@ -1,0 +1,1 @@
+{"epoch": 219, "time_epoch": 1.13806, "time_epoch_std": 0.05397, "loss": 0.25176, "loss_std": 0.01733, "lr": 0.0, "lr_std": 0.0, "params": 469908.0, "params_std": 0.0, "time_iter": 0.09484, "time_iter_std": 0.0045, "accuracy": 0.93252, "accuracy_std": 0.00176, "ap": 0.70415, "ap_std": 0.00772, "auc": 0.91499, "auc_std": 0.00282}
