@@ -1,0 +1,1 @@
+{"dataset": "cornell", "vertices_with_one_outgoing_non_self_neighbor": 51, "edge_states": 481, "allowed_transitions": 1163, "strict_transitions": 935, "leaf_transitions": 950, "restored_transitions": 15, "strict_zero_indegree_states": 36, "leaf_zero_indegree_states": 36}

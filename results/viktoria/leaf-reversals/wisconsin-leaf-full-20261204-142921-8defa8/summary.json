@@ -1,0 +1,33 @@
+{
+  "dataset": "wisconsin",
+  "depth": 4,
+  "matched_starts": 10,
+  "accuracy": {
+    "allowed": {
+      "mean_pct": 78.62745098039215,
+      "sd_pp": 3.861190977187433
+    },
+    "strict": {
+      "mean_pct": 78.23529411764706,
+      "sd_pp": 4.570492480273749
+    },
+    "leaf": {
+      "mean_pct": 76.86274509803923,
+      "sd_pp": 5.757572691645815
+    }
+  },
+  "leaf_minus_strict": {
+    "mean_pp": -1.3725490196078431,
+    "sd_pp": 2.930262976661424,
+    "wins": 2,
+    "ties": 4,
+    "losses": 4
+  },
+  "leaf_minus_allowed": {
+    "mean_pp": -1.7647058823529411,
+    "sd_pp": 2.157852812969827,
+    "wins": 1,
+    "ties": 3,
+    "losses": 6
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "git_commit": "dc572bcfb4145c2ea7df89417eae14221af09e0a",
+  "experiment": "leaf",
+  "profile": "full",
+  "dataset": "cora",
+  "cora_raw": "<project-directory>\\NBA-GNN\\runs\\viktoria\\cora-nbtm-reference-z57p_9k2\\DATA\\cora\\geom-gcn\\raw"
+}

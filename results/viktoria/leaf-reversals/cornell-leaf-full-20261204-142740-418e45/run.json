@@ -1,0 +1,7 @@
+{
+  "git_commit": "dc572bcfb4145c2ea7df89417eae14221af09e0a",
+  "experiment": "leaf",
+  "profile": "full",
+  "dataset": "cornell",
+  "cornell_raw": "<project-directory>\\NBA-GNN\\runs\\viktoria\\cornell-depth-full-20261204-133405-57edca\\DATA\\cornell\\raw"
+}

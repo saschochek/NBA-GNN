@@ -1,0 +1,7 @@
+{
+  "git_commit": "dc572bcfb4145c2ea7df89417eae14221af09e0a",
+  "experiment": "leaf",
+  "profile": "full",
+  "dataset": "wisconsin",
+  "wisconsin_raw": "<project-directory>\\NBA-GNN\\runs\\viktoria\\wisconsin-depth-full-20261204-140104-674890\\DATA\\wisconsin\\raw"
+}

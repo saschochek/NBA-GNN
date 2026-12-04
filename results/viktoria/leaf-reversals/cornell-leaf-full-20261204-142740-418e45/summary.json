@@ -1,0 +1,33 @@
+{
+  "dataset": "cornell",
+  "depth": 4,
+  "matched_starts": 10,
+  "accuracy": {
+    "allowed": {
+      "mean_pct": 64.5945945945946,
+      "sd_pp": 4.672541434194573
+    },
+    "strict": {
+      "mean_pct": 64.86486486486487,
+      "sd_pp": 3.370862510607154
+    },
+    "leaf": {
+      "mean_pct": 65.13513513513513,
+      "sd_pp": 3.9165883097809298
+    }
+  },
+  "leaf_minus_strict": {
+    "mean_pp": 0.2702702702702703,
+    "sd_pp": 1.9942291550611402,
+    "wins": 3,
+    "ties": 5,
+    "losses": 2
+  },
+  "leaf_minus_allowed": {
+    "mean_pp": 0.5405405405405406,
+    "sd_pp": 3.322358362988428,
+    "wins": 3,
+    "ties": 5,
+    "losses": 2
+  }
+}

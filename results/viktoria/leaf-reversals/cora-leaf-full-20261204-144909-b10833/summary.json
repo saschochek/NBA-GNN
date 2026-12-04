@@ -1,0 +1,33 @@
+{
+  "dataset": "cora",
+  "depth": 4,
+  "matched_starts": 10,
+  "accuracy": {
+    "allowed": {
+      "mean_pct": 86.53923541247485,
+      "sd_pp": 1.3361736592260753
+    },
+    "strict": {
+      "mean_pct": 86.80080482897384,
+      "sd_pp": 1.0697465881892363
+    },
+    "leaf": {
+      "mean_pct": 86.579476861167,
+      "sd_pp": 0.7766703849343568
+    }
+  },
+  "leaf_minus_strict": {
+    "mean_pp": -0.22132796780684103,
+    "sd_pp": 0.5485742467251115,
+    "wins": 3,
+    "ties": 1,
+    "losses": 6
+  },
+  "leaf_minus_allowed": {
+    "mean_pp": 0.04024144869215289,
+    "sd_pp": 0.8734444317156114,
+    "wins": 5,
+    "ties": 1,
+    "losses": 4
+  }
+}
