@@ -12,7 +12,8 @@ import pickle
 
 class Dataset:
     def __init__(self, name, add_self_loops=False, device='cpu', use_sgc_features=False, use_identity_features=False,
-                 use_adjacency_features=False, do_not_use_original_features=False, nbtm=False, PE=False, PE_k=5):
+                 use_adjacency_features=False, do_not_use_original_features=False, nbtm=False, PE=False, PE_k=5,
+                 *, strict_nbtm=False):
 
         if do_not_use_original_features and not any([use_sgc_features, use_identity_features, use_adjacency_features]):
             raise ValueError('If original node features are not used, at least one of the arguments '
@@ -64,7 +65,9 @@ class Dataset:
 
         if nbtm: 
             print(f'preparing for non-backtraking GNN.. ')
-            graph, node_features, labels = self.nbtm_processing(name, PE, graph, node_features, labels)
+            graph, node_features, labels = self.nbtm_processing(
+                name, PE, graph, node_features, labels, strict=strict_nbtm
+            )
 
         num_classes = len(labels.unique())
         num_targets = 1 if num_classes == 2 else num_classes
@@ -181,10 +184,11 @@ class Dataset:
         return node_features
     
     @staticmethod
-    def nbtm_processing(name, PE, graph, node_features, labels):
+    def nbtm_processing(name, PE, graph, node_features, labels, *, strict=False):
         if not os.path.exists('nbtm'):
             os.makedirs('nbtm')
-        file_name = os.path.join('nbtm', f'{name.replace("-", "_")}_{PE}.pickle')
+        suffix = '_strict' if strict else ''
+        file_name = os.path.join('nbtm', f'{name.replace("-", "_")}_{PE}{suffix}.pickle')
         if os.path.isfile(file_name):
             with open(file_name, 'rb') as f:
                 data = pickle.load(f)
@@ -204,7 +208,10 @@ class Dataset:
             new_edge = torch.empty((2,0), dtype=int)
             for j in tqdm(range(num_edges)):
                 end_point = neighbor_edges[j]
-                neighbors = torch.reshape((node_edges==end_point).nonzero(),(1,-1))
+                continuations = node_edges == end_point
+                if strict:
+                    continuations &= neighbor_edges != node_edges[j]
+                neighbors = continuations.nonzero().reshape(1, -1)
                 j_edge = torch.cat((j*torch.ones_like(neighbors),neighbors), axis=0)
                 new_edge = torch.cat((new_edge,j_edge), axis=1)
 

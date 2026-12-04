@@ -1,4 +1,7 @@
 import argparse
+import hashlib
+from pathlib import Path
+
 from tqdm import tqdm
 
 import torch
@@ -19,6 +22,8 @@ def get_args():
     # model architecture
     parser.add_argument('--model', type=str, default='GCN', choices=['GCN', 'SAGE', 'GAT', 'gated_GCN'])
     parser.add_argument('--nbtm', action='store_true', help='Apply non-backtracking architecture')
+    parser.add_argument('--strict-nbtm', action='store_true',
+                        help='Exclude immediate reversals in the edge-based architecture')
     parser.add_argument('--PE', action='store_true', help='Apply Laplacian positional encoding')
     parser.add_argument('--PE_k', type=int, default=5)
     parser.add_argument('--num_layers', type=int, default=5)
@@ -39,6 +44,8 @@ def get_args():
                         help='If None, warmup_proportion is used instead.')
     parser.add_argument('--warmup_proportion', type=float, default=0, help='Only used if num_warmup_steps is None.')
     parser.add_argument('--seed', type=int, default=0)
+    parser.add_argument('--seed-per-split', action='store_true',
+                        help='Seed each split independently and record initial weight hashes')
 
     # node feature augmentation
     parser.add_argument('--use_sgc_features', default=False, action='store_true')
@@ -52,6 +59,8 @@ def get_args():
     parser.add_argument('--verbose', default=False, action='store_true')
 
     args = parser.parse_args()
+    if args.strict_nbtm and not args.nbtm:
+        parser.error('--strict-nbtm requires --nbtm')
 
     if args.name is None:
         args.name = args.model
@@ -97,11 +106,18 @@ def main():
                       do_not_use_original_features=args.do_not_use_original_features, 
                       nbtm=args.nbtm, 
                       PE=args.PE, 
-                      PE_k=args.PE_k)
+                      PE_k=args.PE_k,
+                      strict_nbtm=args.strict_nbtm)
 
     logger = Logger(args, metric=dataset.metric, num_data_splits=dataset.num_data_splits)
+    if args.seed_per_split:
+        initialization_path = Path(logger.save_dir) / 'initializations.tsv'
+        initialization_path.write_text('split\tseed\tsha256\n', encoding='utf-8')
 
     for run in range(1, args.num_runs + 1):
+        if args.seed_per_split:
+            split_seed = args.seed + dataset.cur_data_split
+            torch.manual_seed(split_seed)
         model = Model(model_name=args.model,
                       num_layers=args.num_layers,
                       input_dim=dataset.num_node_features,
@@ -112,6 +128,13 @@ def main():
                       normalization=args.normalization,
                       dropout=args.dropout, 
                       n_steps=args.gated_n_steps)
+
+        if args.seed_per_split:
+            fingerprint = hashlib.sha256()
+            for tensor in model.state_dict().values():
+                fingerprint.update(tensor.detach().contiguous().numpy().tobytes())
+            with initialization_path.open('a', encoding='utf-8') as record:
+                record.write(f'{dataset.cur_data_split + 1}\t{split_seed}\t{fingerprint.hexdigest()}\n')
 
         model.to(args.device)
 

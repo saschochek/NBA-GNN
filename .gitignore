@@ -9,3 +9,7 @@
 .venv/
 __pycache__/
 *.py[cod]
+
+# Other files
+/EXPERIMENT_LEAF_REVERSALS.md
+/EXPERIMENT_CORNELL_DEPTH.md
