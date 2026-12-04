@@ -1,12 +1,22 @@
 import logging
+from collections import defaultdict
 
 import torch
+from torch_geometric.data import Data
+from torch_geometric.data.storage import GlobalStorage
 from torch_geometric.utils import remove_self_loops
 from torch_scatter import scatter
 
 from yacs.config import CfgNode
 from torch_geometric.graphgym.config import cfg
 
+
+def load_processed_pyg_data(path):
+    """Load a locally processed PyG dataset cache."""
+    if hasattr(torch.serialization, 'safe_globals'):
+        with torch.serialization.safe_globals([Data, GlobalStorage, defaultdict, dict]):
+            return torch.load(path, weights_only=True)
+    return torch.load(path)
 
 
 def negate_edge_index(edge_index, batch=None):

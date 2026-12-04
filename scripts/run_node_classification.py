@@ -19,6 +19,7 @@ def main():
     )
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--docker", action="store_true")
+    parser.add_argument("--measure-resources", action="store_true", help="Save resource use to resources.json.")
     parser.add_argument("--profile", choices=["smoke", "reference", "reconstructed"], default="smoke")
     parser.add_argument("--dry-run", action="store_true", help="Print settings and exit.")
     args = parser.parse_args()
@@ -73,14 +74,22 @@ def main():
             "--mount", f"type=bind,source={repo},target=/repo,readonly",
             "--mount", f"type=bind,source={run_dir},target=/work",
             "--workdir", "/work", "nba-gnn-cuda:local",
-            "python", "-B", "/repo/node_classification/main.py",
-            *training_args, "--save_dir", "/work/outputs",
+            "python", "-B",
         ]
+        trainer = "/repo/node_classification/main.py"
+        profiler = "/repo/scripts/profile_resources.py"
+        resources = "/work/resources.json"
+        outputs = "/work/outputs"
     else:
-        command = [
-            sys.executable, "-B", str(repo / "node_classification" / "main.py"),
-            *training_args, "--save_dir", str(run_dir / "outputs"),
-        ]
+        command = [sys.executable, "-B"]
+        trainer = str(repo / "node_classification" / "main.py")
+        profiler = str(repo / "scripts" / "profile_resources.py")
+        resources = str(run_dir / "resources.json")
+        outputs = str(run_dir / "outputs")
+
+    if args.measure_resources:
+        command.extend([profiler, "--output", resources, "--device", args.device, "--"])
+    command.extend([trainer, *training_args, "--save_dir", outputs])
 
     metadata = {**vars(args), "git_commit": commit, "command": command}
     (run_dir / "run.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")

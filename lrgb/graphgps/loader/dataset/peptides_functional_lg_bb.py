@@ -12,6 +12,8 @@ from torch_geometric.data import Data, download_url
 from torch_geometric.data import InMemoryDataset
 from tqdm import tqdm
 
+from graphgps.loader.dataset.graph2linegraph import graph2LineGraph
+from graphgps.utils import load_processed_pyg_data
 
 class PeptidesFunctional_LG_BB_Dataset(InMemoryDataset):
     def __init__(self, root='datasets', smiles2graph=smiles2graph,
@@ -55,7 +57,7 @@ class PeptidesFunctional_LG_BB_Dataset(InMemoryDataset):
                 shutil.rmtree(self.folder)
 
         super().__init__(self.folder, transform, pre_transform)
-        self.data, self.slices = torch.load(self.processed_paths[0])
+        self.data, self.slices = load_processed_pyg_data(self.processed_paths[0])
 
     @property
     def raw_file_names(self):
@@ -63,7 +65,7 @@ class PeptidesFunctional_LG_BB_Dataset(InMemoryDataset):
 
     @property
     def processed_file_names(self):
-        return 'geometric_data_processed.pt'
+        return 'geometric_data_linegraph_processed.pt'
 
     def _md5sum(self, path):
         hash_md5 = hashlib.md5()
@@ -103,12 +105,14 @@ class PeptidesFunctional_LG_BB_Dataset(InMemoryDataset):
             assert (len(graph['edge_feat']) == graph['edge_index'].shape[1])
             assert (len(graph['node_feat']) == graph['num_nodes'])
 
-            data.__num_nodes__ = int(graph['num_nodes'])
-            data.edge_index = torch.from_numpy(graph['edge_index']).to(
-                torch.int64)
-            data.edge_attr = torch.from_numpy(graph['edge_feat']).to(
-                torch.int64)
-            data.x = torch.from_numpy(graph['node_feat']).to(torch.int64)
+            atom_features = torch.from_numpy(graph['node_feat']).long()
+            bond_indices = torch.from_numpy(graph['edge_index']).long()
+            bond_features = torch.from_numpy(graph['edge_feat']).long()
+            data.x, transitions, data.edge_attr, _, _ = graph2LineGraph(
+                atom_features, bond_indices, bond_features
+            )
+            data.edge_index = transitions.t().contiguous()
+            data.num_nodes = data.x.size(0)
             data.y = torch.Tensor([eval(data_df['labels'].iloc[i])])
 
             data_list.append(data)

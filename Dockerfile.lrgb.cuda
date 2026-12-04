@@ -1,0 +1,11 @@
+FROM nba-gnn-cuda:local
+
+RUN python -m pip install --no-cache-dir \
+      axial-positional-embedding==0.2.1 local-attention==1.8.6 \
+      performer-pytorch==1.1.4 pytorch-lightning==2.5.1 \
+      rdkit==2025.3.3 torch-geometric==2.0.2 torchmetrics==0.7.2 yacs==0.1.8 \
+    && python -m pip install --no-cache-dir --no-index --only-binary=:all: \
+      --find-links https://data.pyg.org/whl/torch-2.8.0+cu129.html \
+      'torch-cluster==1.6.3+pt28cu129' 'torch-sparse==0.6.18+pt28cu129'
+
+RUN python -m pip install --no-cache-dir tensorboardX==2.6.2.2

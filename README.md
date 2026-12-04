@@ -38,6 +38,30 @@ python scripts/run_node_classification.py --owner [your name] --variant gcn --de
 
 Each invocation creates a new folder under `runs/<name>/` with `run.json`, `args.yaml`, and `metrics.yaml`. Git ignores raw runs. The authors’ reference files are in `node_classification/results/`.
 
+## Table 2 CUDA environment
+
+Build `nba-gnn-cuda:local` using the Windows quick start, then build the LRGB image from the repo root.
+
+```powershell
+Get-Content -Raw -LiteralPath Dockerfile.lrgb.cuda | docker build -t nba-gnn-lrgb-cuda:local -
+$repoPath = (Get-Location).Path
+docker run --rm --gpus all --mount "type=bind,source=$repoPath,target=/repo,readonly" --workdir /repo/lrgb --entrypoint python nba-gnn-lrgb-cuda:local -B main.py --help
+```
+
+The LRGB image uses PyG 2.0.2 and TorchMetrics 0.7.2 from the authors’ environment with the CUDA-enabled PyTorch base used for Table 3.
+
+## Resource profiling
+
+For node classification, add `--measure-resources` to the launcher command. The run folder will contain `resources.json` alongside the command and training outputs. Use the same preset as the accuracy run if measuring full-job costs. The `smoke` preset uses width 32, while the reported accuracy runs use width 512.
+
+For LRGB, put the wrapper before `main.py` inside the container. With the usual repository and writeable run-directory mounts, use this Python argument sequence and append the normal trainer options after `main.py`.
+
+```text
+python -u -B /repo/scripts/profile_resources.py --output /work/resources.json --device cuda:0 -- main.py
+```
+
+The wrapper writes the summary at exit. It records wall time, CPU-core hours, training-process peak RSS, PyTorch allocator peaks, and a device-wide memory peak sampled every second. Keep profiling runs in new directories and record the model settings, training length, and batch size. For Table 6, the Peptides-func NBA-GCN + LapPE memory benchmark uses batch size 128 and the time benchmark uses batch size 200.
+
 ## Team workflow
 
 Start from the latest `main`. Use `run/<name>` for a reproduction and `exp/<name>/<topic>` for an extension. Open a pull request into `main` with the code or settings needed to rerun the work and a small results summary.
