@@ -1,0 +1,24 @@
+# CPU image for the lrgb (GraphGPS) code. Versions follow lrgb/env.yaml:
+# Python 3.9, torch 1.9.1, PyG 2.0.2, ogb 1.3.6, rdkit 2023.03.
+# Build: docker build -f Dockerfile.lrgb -t nba-gnn-lrgb:cpu .
+FROM python:3.9-slim-bullseye
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libxrender1 libxext6 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN python -m pip install --no-cache-dir \
+      torch==1.9.1+cpu -f https://download.pytorch.org/whl/torch_stable.html \
+    && python -m pip install --no-cache-dir --only-binary=:all: \
+      torch-scatter==2.0.9 torch-sparse==0.6.12 \
+      -f https://data.pyg.org/whl/torch-1.9.0+cpu.html \
+    && python -m pip install --no-cache-dir \
+      numpy==1.23.5 scipy==1.10.1 pandas==1.5.3 scikit-learn==1.2.2 \
+      torch-geometric==2.0.2 rdkit==2023.3.1 ogb==1.3.6 yacs==0.1.8 \
+      PyYAML==6.0 tqdm==4.65.0 torchmetrics==0.7.2 \
+      performer-pytorch==1.1.4 einops==0.6.1 local-attention==1.8.6 \
+      axial-positional-embedding==0.2.1 tensorboardX==2.6 \
+      protobuf==3.20.3 wandb==0.15.4 networkx==3.1 \
+    && python -c "import torch; assert torch.__version__.startswith('1.9.1'), torch.__version__"
+
+ENV PYTHONPATH=/repo/lrgb

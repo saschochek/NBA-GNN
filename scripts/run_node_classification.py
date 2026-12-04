@@ -1,3 +1,9 @@
+"""Run one node-classification config (dataset x model x variant x layers).
+
+Each call creates runs/<owner>/<name>-<random>/ with run.json (settings, git
+commit, command), resources.json (wall time, peak memory, device) and the
+authors' outputs/<dataset>/<name>_01/{args,metrics}.yaml.
+"""
 import argparse
 import json
 import re
@@ -6,11 +12,51 @@ import sys
 from pathlib import Path
 from tempfile import mkdtemp
 
+DATASETS = ["cora", "citeseer", "pubmed", "texas", "wisconsin", "cornell"]
+MODELS = ["GCN", "SAGE", "GAT"]
+VARIANTS = ["base", "nbtm"]
+
+
+def reference_steps(dataset, variant):
+    """num_steps used in the authors' saved args.yaml (node_classification/results)."""
+    if dataset in ("cora", "citeseer"):
+        return 2000 if variant == "base" else 100
+    if dataset == "pubmed":
+        return 1000
+    return 100  # texas, wisconsin, cornell
+
+
+def run_name(dataset, model, variant, num_layers, profile):
+    prefix = "nbtm_" if variant == "nbtm" else ""
+    return f"{dataset}-{prefix}{model}_l{num_layers}-{profile}"
+
+
+def build_training_args(args):
+    if args.profile == "reference":
+        hidden_dim, num_runs = 512, 10
+        num_steps = reference_steps(args.dataset, args.variant)
+    else:
+        hidden_dim, num_runs, num_steps = 32, 1, 2
+    name = run_name(args.dataset, args.model, args.variant, args.num_layers, args.profile)
+    training_args = [
+        "--dataset", args.dataset, "--model", args.model, "--device", args.device,
+        "--num_layers", str(args.num_layers), "--hidden_dim", str(hidden_dim),
+        "--num_runs", str(num_runs), "--num_steps", str(num_steps),
+        "--name", name,
+    ]
+    if args.variant == "nbtm":
+        training_args.append("--nbtm")
+    return name, training_args
+
 
 def main():
-    parser = argparse.ArgumentParser(description="Run a short Cora smoke test.")
+    parser = argparse.ArgumentParser(description="Run one node-classification config.")
     parser.add_argument("--owner", required=True, help="Your name in lowercase.")
-    parser.add_argument("--variant", choices=["gcn", "nbtm"], required=True)
+    parser.add_argument("--dataset", choices=DATASETS, default="cora")
+    parser.add_argument("--model", choices=MODELS, default="GCN")
+    parser.add_argument("--variant", choices=VARIANTS, required=True,
+                        help="base = plain model, nbtm = authors' --nbtm implementation.")
+    parser.add_argument("--num_layers", type=int, choices=[3, 4, 5], default=3)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--docker", action="store_true")
     parser.add_argument("--profile", choices=["smoke", "reference"], default="smoke")
@@ -19,24 +65,7 @@ def main():
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", args.owner):
         parser.error("--owner must use lowercase letters, digits, underscores, or hyphens")
 
-    repo = Path(__file__).resolve().parents[1]
-    if args.profile == "reference":
-        hidden_dim = 512
-        num_runs = 10
-        num_steps = 2000 if args.variant == "gcn" else 100
-    else:
-        hidden_dim, num_runs, num_steps = 32, 1, 2
-
-    name = f"cora-{args.variant}-{args.profile}"
-    training_args = [
-        "--dataset", "cora", "--model", "GCN", "--device", args.device,
-        "--num_layers", "3", "--hidden_dim", str(hidden_dim),
-        "--num_runs", str(num_runs), "--num_steps", str(num_steps),
-        "--name", name,
-    ]
-    if args.variant == "nbtm":
-        training_args.append("--nbtm")
-
+    name, training_args = build_training_args(args)
     if args.dry_run:
         print(" ".join(training_args))
         return
@@ -51,21 +80,24 @@ def main():
     run_dir = Path(mkdtemp(prefix=f"{name}-", dir=owner_dir))
 
     if args.docker:
+        gpu_flags = ["--gpus", "all"] if args.device.startswith("cuda") else []
         command = [
-            "docker", "run", "--rm", "--gpus", "all",
+            "docker", "run", "--rm", *gpu_flags,
             "--mount", f"type=bind,source={repo},target=/repo,readonly",
             "--mount", f"type=bind,source={run_dir},target=/work",
             "--workdir", "/work", "nba-gnn-cuda:local",
-            "python", "-B", "/repo/node_classification/main.py",
+            "python", "-B", "/repo/scripts/measure_run.py",
+            "/repo/node_classification/main.py",
             *training_args, "--save_dir", "/work/outputs",
         ]
     else:
         command = [
-            sys.executable, "-B", str(repo / "node_classification" / "main.py"),
+            sys.executable, "-B", str(repo / "scripts" / "measure_run.py"),
+            str(repo / "node_classification" / "main.py"),
             *training_args, "--save_dir", str(run_dir / "outputs"),
         ]
 
-    metadata = {**vars(args), "git_commit": commit, "command": command}
+    metadata = {**vars(args), "name": name, "git_commit": commit, "command": command}
     (run_dir / "run.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     print(f"Run folder: {run_dir}", flush=True)
     subprocess.run(command, cwd=run_dir, check=True)
