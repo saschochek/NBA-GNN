@@ -12,6 +12,9 @@ from torch_geometric.data import Data, download_url
 from torch_geometric.data import InMemoryDataset
 from tqdm import tqdm
 
+from graphgps.loader.dataset.graph2linegraph import graph2LineGraph
+from graphgps.utils import load_processed_pyg_data
+
 
 class PeptidesStructural_LGDataset(InMemoryDataset):
     def __init__(self, root='datasets', smiles2graph=smiles2graph,
@@ -61,7 +64,7 @@ class PeptidesStructural_LGDataset(InMemoryDataset):
                 shutil.rmtree(self.folder)
 
         super().__init__(self.folder, transform, pre_transform)
-        self.data, self.slices = torch.load(self.processed_paths[0])
+        self.data, self.slices = load_processed_pyg_data(self.processed_paths[0])
 
     @property
     def raw_file_names(self):
@@ -69,7 +72,7 @@ class PeptidesStructural_LGDataset(InMemoryDataset):
 
     @property
     def processed_file_names(self):
-        return 'geometric_data_processed.pt'
+        return 'geometric_data_linegraph_processed.pt'
 
     def _md5sum(self, path):
         hash_md5 = hashlib.md5()
@@ -102,7 +105,7 @@ class PeptidesStructural_LGDataset(InMemoryDataset):
                         'Inertia_valence_c', 'length_a', 'length_b', 'length_c',
                         'Spherocity', 'Plane_best_fit']
         # Normalize to zero mean and unit standard deviation.
-        data_df.loc[:, target_names] = data_df.loc[:, target_names].apply(
+        targets = data_df[target_names].apply(
             lambda x: (x - x.mean()) / x.std(), axis=0)
 
         print('Converting SMILES strings into graphs...')
@@ -111,19 +114,21 @@ class PeptidesStructural_LGDataset(InMemoryDataset):
             data = Data()
 
             smiles = smiles_list[i]
-            y = data_df.iloc[i][target_names]
+            y = targets.iloc[i].to_numpy(dtype='float32')
             graph = self.smiles2graph(smiles)
 
             assert (len(graph['edge_feat']) == graph['edge_index'].shape[1])
             assert (len(graph['node_feat']) == graph['num_nodes'])
 
-            data.__num_nodes__ = int(graph['num_nodes'])
-            data.edge_index = torch.from_numpy(graph['edge_index']).to(
-                torch.int64)
-            data.edge_attr = torch.from_numpy(graph['edge_feat']).to(
-                torch.int64)
-            data.x = torch.from_numpy(graph['node_feat']).to(torch.int64)
-            data.y = torch.Tensor([y])
+            atom_features = torch.from_numpy(graph['node_feat']).long()
+            bond_indices = torch.from_numpy(graph['edge_index']).long()
+            bond_features = torch.from_numpy(graph['edge_feat']).long()
+            data.x, transitions, data.edge_attr, _, _ = graph2LineGraph(
+                atom_features, bond_indices, bond_features, allow_leaf_reversals=False
+            )
+            data.edge_index = transitions.t().contiguous()
+            data.num_nodes = data.x.size(0)
+            data.y = torch.from_numpy(y).unsqueeze(0)
 
             data_list.append(data)
 

@@ -50,6 +50,15 @@ docker run --rm --gpus all --mount "type=bind,source=$repoPath,target=/repo,read
 
 The LRGB image uses PyG 2.0.2 and TorchMetrics 0.7.2 from the authors’ environment with the CUDA-enabled PyTorch base used for Table 3.
 
+With the staged datasets under `runs/<owner>/lrgb/datasets`, start the Table 2 Peptides-struct and PascalVOC-SP jobs with one epoch each.
+
+```powershell
+python .\scripts\run_lrgb.py --owner viktoria --dataset peptides-struct --model gcn --profile smoke
+python .\scripts\run_lrgb.py --owner viktoria --dataset pascalvoc-sp --model gcn --profile smoke
+```
+
+Use `--profile full` after a successful smoke test for the three-seed benchmark. Select `--model gin` or `--model gatedgcn` for the other backbones and add `--lappe` for the positional encoding variant. The launcher saves the command, trainer outputs, and resource profile in a new run directory. The no-LapPE and LapPE PascalVOC-SP variants use separate processed caches.
+
 ## Resource profiling
 
 For node classification, add `--measure-resources` to the launcher command. The run folder will contain `resources.json` alongside the command and training outputs. Use the same preset as the accuracy run if measuring full-job costs. The `smoke` preset uses width 32, while the reported accuracy runs use width 512.

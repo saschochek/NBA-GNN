@@ -2,14 +2,33 @@ import os
 import os.path as osp
 import shutil
 import pickle
+from uuid import uuid4
 
 import torch
 from tqdm import tqdm
 from torch_geometric.data import (InMemoryDataset, Data, download_url,
                                   extract_zip)
+from torch_geometric.transforms import Compose
 
 from graphgps.transform.posenc_stats import compute_posenc_stats
+from graphgps.utils import load_processed_pyg_data
 from torch_geometric.graphgym.config import cfg
+
+
+def expand_line_graph(data):
+    """Expand features from the original superpixel and edge features."""
+    data.edge_index = data.edge_index.long()
+    data.lg_node_idx = data.lg_node_idx.long()
+    start, end = data.edge_index
+    superpixel_features = data.x[data.lg_node_idx]
+    data.x, data.edge_attr = (
+        torch.cat((data.edge_attr, superpixel_features[:, 0], superpixel_features[:, 1]), dim=1),
+        torch.cat((data.x[data.lg_node_idx[start, 1]], data.edge_attr[start], data.edge_attr[end]), dim=1),
+    )
+    if 'EigVals' in data:
+        data.EigVals = data.EigVals.expand(data.x.size(0), -1, -1)
+    return data
+
 
 class VOCSuperpixels_lg(InMemoryDataset):
     r"""The VOCSuperpixels dataset which contains image superpixels and a semantic segmentation label
@@ -86,15 +105,22 @@ class VOCSuperpixels_lg(InMemoryDataset):
     }
 
     def __init__(self, root, name='edge_wt_region_boundary', slic_compactness=30, split='train',
-                 transform=None, pre_transform=None, pre_filter=None):
+                 transform=None, pre_transform=None, pre_filter=None, *, compute_lappe=True,
+                 compact=False):
         self.name = name
         self.slic_compactness = slic_compactness
+        self.compute_lappe = compute_lappe
+        self.compact = compact
         assert split in ['train', 'val', 'test']
         assert name in ['edge_wt_only_coord', 'edge_wt_coord_feat', 'edge_wt_region_boundary']
         assert slic_compactness in [10, 30]
+        if compact:
+            if pre_transform is not None or pre_filter is not None:
+                raise ValueError('Compact VOC caches do not support pre_transform or pre_filter.')
+            transform = expand_line_graph if transform is None else Compose([expand_line_graph, transform])
         super().__init__(root, transform, pre_transform, pre_filter)
         path = osp.join(self.processed_dir, f'{split}.pt')
-        self.data, self.slices = torch.load(path)
+        self.data, self.slices = load_processed_pyg_data(path)
         
     
     @property
@@ -110,10 +136,13 @@ class VOCSuperpixels_lg(InMemoryDataset):
     
     @property
     def processed_dir(self):
+        directory = 'processed_compact' if self.compact else 'processed'
+        if not self.compute_lappe:
+            directory += '_no_lappe'
         return osp.join(self.root,
                         'slic_compactness_' + str(self.slic_compactness),
                         self.name,
-                        'processed')
+                        directory)
     
     @property
     def processed_file_names(self):
@@ -128,6 +157,9 @@ class VOCSuperpixels_lg(InMemoryDataset):
     
     def process(self):
         for split in ['train', 'val', 'test']:
+            path = osp.join(self.processed_dir, f'{split}.pt')
+            if self.compact and osp.isfile(path):
+                continue
             with open(osp.join(self.raw_dir, f'{split}.pickle'), 'rb') as f:
                 graphs = pickle.load(f)
 
@@ -152,47 +184,29 @@ class VOCSuperpixels_lg(InMemoryDataset):
                 edge_attr = graph[1].to(torch.float)
                 edge_index = graph[2]
                 y = torch.LongTensor(graph[3])
-                x_size = x.shape[0]
-                
-                
-                # NOTE: line graph nodes
-                lg_node_attr_edge = edge_attr
-                lg_node_attr_node = x[edge_index.T]
-                lg_node_attr = torch.cat([lg_node_attr_edge, lg_node_attr_node[:, 0, :], lg_node_attr_node[:, 1, :]], dim=1)
-                
-                # NOTE: line graph edges
-                # line graph edge index
                 lg_node_idx = edge_index.T
-                lg_edge_idx_mask = torch.nonzero(
+                transitions = torch.nonzero(
                     (lg_node_idx[:, 1, None] == lg_node_idx[:, 0]) &
                     (lg_node_idx[:, 0, None] != lg_node_idx[:, 1])
-                )
-                lg_edge_idx = lg_node_idx[lg_edge_idx_mask]
-                
-                # NOTE: line graph edge attributes
-                lg_edge_attr_node = x[lg_edge_idx[:, 0, 1]]
-                edgeStartMask = lg_edge_idx_mask[:, 0].T
-                edgeEndMask = lg_edge_idx_mask[:, 1].T
-                lg_edge_attr_start = edge_attr[edgeStartMask]
-                lg_edge_attr_end = edge_attr[edgeEndMask]
-                lg_edge_attr = torch.cat([lg_edge_attr_node, lg_edge_attr_start, lg_edge_attr_end], dim=1)
-                
-                # NOTE: line graph data wrap up
-                x = lg_node_attr
-                edge_index = lg_edge_idx_mask.T
-                edge_attr = lg_edge_attr
-                
+                ).T
                 data = Data(
                     x=x,
-                    edge_index=edge_index,
+                    edge_index=transitions.int() if self.compact else transitions,
                     edge_attr=edge_attr,
                     y=y,
-                    lg_node_idx=lg_node_idx,
-                    org_graph_size=x_size
+                    lg_node_idx=lg_node_idx.int() if self.compact else lg_node_idx,
+                    org_graph_size=x.size(0),
                 )
-                
-                # TODO: Preprocess LapPE of line graph
-                data = compute_posenc_stats(data, ['LapPE'], False, cfg)
+                if not self.compact:
+                    data = expand_line_graph(data)
+                if self.compute_lappe:
+                    if self.compact:
+                        topology = Data(edge_index=transitions, num_nodes=lg_node_idx.size(0))
+                        compute_posenc_stats(topology, ['LapPE'], False, cfg)
+                        data.EigVals = topology.EigVals[:1].clone()
+                        data.EigVecs = topology.EigVecs
+                    else:
+                        data = compute_posenc_stats(data, ['LapPE'], False, cfg)
 
                 if self.pre_filter is not None and not self.pre_filter(data):
                     continue
@@ -204,6 +218,11 @@ class VOCSuperpixels_lg(InMemoryDataset):
                 pbar.update(1)
 
             pbar.close()
-
-            torch.save(self.collate(data_list),
-                       osp.join(self.processed_dir, f'{split}.pt'))
+            temporary_path = f'{path}.{uuid4().hex}.tmp'
+            try:
+                torch.save(self.collate(data_list), temporary_path)
+                os.replace(temporary_path, path)
+            finally:
+                if osp.exists(temporary_path):
+                    os.unlink(temporary_path)
+            del graphs, data_list

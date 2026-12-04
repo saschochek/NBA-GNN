@@ -588,10 +588,12 @@ def preformat_VOCSuperpixels_lg(dataset_dir, name, slic_compactness):
     """
     dataset = join_dataset_splits(
         [VOCSuperpixels_lg(root=dataset_dir, name=name,
-                        slic_compactness=slic_compactness,
-                        split=split)
+                           slic_compactness=slic_compactness, split=split,
+                           compute_lappe=cfg.posenc_LapPE.enable, compact=True)
          for split in ['train', 'val', 'test']]
     )
+    # Rebuild sample views from the joined storage and release the split buffers.
+    dataset._data_list = None
     return dataset
 
 def preformat_VOCSuperpixels_lg_bt(dataset_dir, name, slic_compactness):
