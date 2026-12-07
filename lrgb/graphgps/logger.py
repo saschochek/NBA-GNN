@@ -11,7 +11,10 @@ from torch_geometric.graphgym import get_current_gpu_usage
 from torch_geometric.graphgym.config import cfg
 from torch_geometric.graphgym.logger import infer_task, Logger
 from torch_geometric.graphgym.utils.io import dict_to_json, dict_to_tb
-from torchmetrics.functional import auroc
+from torchmetrics.functional.classification import (
+    binary_auroc,
+    multiclass_auroc,
+)
 
 import graphgps.metrics_ogb as metrics_ogb
 from graphgps.metric_wrapper import MetricWrapper
@@ -44,9 +47,10 @@ class CustomLogger(Logger):
 
         if true.shape[0] < 1e7:  # AUROC computation for very large datasets is too slow.
             # TorchMetrics AUROC on GPU if available.
-            auroc_score = auroc(pred_score.to(torch.device(cfg.device)),
-                                true.to(torch.device(cfg.device)),
-                                pos_label=1)
+            auroc_score = binary_auroc(
+                preds=pred_score.to(torch.device(cfg.device)).reshape(-1),
+                target=true.to(torch.device(cfg.device)).long().reshape(-1),
+            )
             if self.test_scores:
                 # SK-learn version.
                 try:
@@ -79,10 +83,14 @@ class CustomLogger(Logger):
         if true.shape[0] < 1e7:
             # AUROC computation for very large datasets runs out of memory.
             # TorchMetrics AUROC on GPU is much faster than sklearn for large ds
-            res['auc'] = reformat(auroc(pred_score.to(torch.device(cfg.device)),
-                                        true.to(torch.device(cfg.device)).squeeze(),
-                                        num_classes=pred_score.shape[1],
-                                        average='macro'))
+            res['auc'] = reformat(
+                multiclass_auroc(
+                    preds=pred_score.to(torch.device(cfg.device)),
+                    target=true.to(torch.device(cfg.device)).long().reshape(-1),
+                    num_classes=pred_score.shape[1],
+                    average='macro',
+                )
+            )
 
             if self.test_scores:
                 # SK-learn version.

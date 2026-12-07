@@ -108,18 +108,29 @@ class GatedGraphConvModule(nn.Module):
             return feat
 
 class GCNModule(nn.Module):
-    def __init__(self, dim, hidden_dim_multiplier, dropout, **kwargs):
+    def __init__(self, dim, hidden_dim_multiplier, dropout, gcn_norm='released', **kwargs):
         super().__init__()
+        if gcn_norm not in ('released', 'paper'):
+            raise ValueError(f'Invalid gcn_norm: {gcn_norm}')
+        self.gcn_norm = gcn_norm
         self.feed_forward_module = FeedForwardModule(dim=dim,
                                                      hidden_dim_multiplier=hidden_dim_multiplier,
                                                      dropout=dropout)
 
     def forward(self, graph, x):
-        degrees = graph.out_degrees().float()
-        degree_edge_products = ops.u_mul_v(graph, degrees, degrees)
-        norm_coefs = 1 / degree_edge_products ** 0.5
+        if self.gcn_norm == 'paper':
+            out_deg = graph.out_degrees().float() + 1
+            in_deg = graph.in_degrees().float() + 1
+            norm_coefs = 1 / ops.u_mul_v(graph, out_deg, in_deg) ** 0.5
+            self_coefs = 1 / (out_deg * in_deg) ** 0.5
+            x = ops.u_mul_e_sum(graph, x, norm_coefs) + x * self_coefs.unsqueeze(-1)
+        else:
+            # Released normalization (unchanged): out-degree of both ends, no self term.
+            degrees = graph.out_degrees().float()
+            degree_edge_products = ops.u_mul_v(graph, degrees, degrees)
+            norm_coefs = 1 / degree_edge_products ** 0.5
 
-        x = ops.u_mul_e_sum(graph, x, norm_coefs)
+            x = ops.u_mul_e_sum(graph, x, norm_coefs)
 
         x = self.feed_forward_module(graph, x)
 

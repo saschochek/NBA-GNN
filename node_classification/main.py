@@ -1,5 +1,6 @@
 import argparse
 from tqdm import tqdm
+from pathlib import Path
 
 import torch
 from torch.cuda.amp import autocast, GradScaler
@@ -19,6 +20,13 @@ def get_args():
     # model architecture
     parser.add_argument('--model', type=str, default='GCN', choices=['GCN', 'SAGE', 'GAT', 'gated_GCN'])
     parser.add_argument('--nbtm', action='store_true', help='Apply non-backtracking architecture')
+
+    # Experiment 1: control backtracking behavior
+    parser.add_argument('--edge_mode', type=str, default='released', choices=['released', 'strict'],
+                    help='Released edge transitions or strict non-backtracking')
+    parser.add_argument('--gcn_norm', type=str, default='released', choices=['released', 'paper'],
+                    help="GCN normalization: 'released' (original code) or 'paper' ((D_out+I)^-1/2 (B+I) (D_in+I)^-1/2, Sec. 4.1)")
+
     parser.add_argument('--PE', action='store_true', help='Apply Laplacian positional encoding')
     parser.add_argument('--PE_k', type=int, default=5)
     parser.add_argument('--num_layers', type=int, default=5)
@@ -39,6 +47,7 @@ def get_args():
                         help='If None, warmup_proportion is used instead.')
     parser.add_argument('--warmup_proportion', type=float, default=0, help='Only used if num_warmup_steps is None.')
     parser.add_argument('--seed', type=int, default=0)
+    parser.add_argument("--save_checkpoints", action="store_true", help="Save the best-validation model for each run")
 
     # node feature augmentation
     parser.add_argument('--use_sgc_features', default=False, action='store_true')
@@ -52,6 +61,10 @@ def get_args():
     parser.add_argument('--verbose', default=False, action='store_true')
 
     args = parser.parse_args()
+
+    if args.nbtm and args.edge_mode == 'strict' and args.gcn_norm != 'paper':
+        parser.error("--edge_mode strict requires --gcn_norm paper "
+                     "(the released normalization is undefined on the strict graph)")
 
     if args.name is None:
         args.name = args.model
@@ -95,7 +108,8 @@ def main():
                       use_identity_features=args.use_identity_features,
                       use_adjacency_features=args.use_adjacency_features,
                       do_not_use_original_features=args.do_not_use_original_features, 
-                      nbtm=args.nbtm, 
+                      nbtm=args.nbtm,
+                      edge_mode=args.edge_mode,
                       PE=args.PE, 
                       PE_k=args.PE_k)
 
@@ -110,8 +124,9 @@ def main():
                       hidden_dim_multiplier=args.hidden_dim_multiplier,
                       num_heads=args.num_heads,
                       normalization=args.normalization,
-                      dropout=args.dropout, 
-                      n_steps=args.gated_n_steps)
+                      dropout=args.dropout,
+                      n_steps=args.gated_n_steps,
+                      gcn_norm=args.gcn_norm)
 
         model.to(args.device)
 
@@ -122,11 +137,30 @@ def main():
                                                  num_steps=args.num_steps, warmup_proportion=args.warmup_proportion)
 
         logger.start_run(run=run, data_split=dataset.cur_data_split + 1)
+        best_val = float("-inf")
+
+        checkpoint_dir = (
+            Path(args.save_dir) / "checkpoints" / args.name
+        )
+
+        if args.save_checkpoints:
+            checkpoint_dir.mkdir(parents=True, exist_ok=True)
+
         with tqdm(total=args.num_steps, desc=f'Run {run}', disable=args.verbose) as progress_bar:
             for step in range(1, args.num_steps + 1):
                 train_step(model=model, dataset=dataset, optimizer=optimizer, scheduler=scheduler,
                            scaler=scaler, amp=args.amp)
                 metrics = evaluate(model=model, dataset=dataset, amp=args.amp)
+                if args.save_checkpoints:
+                    val = metrics[f"val {dataset.metric}"]
+
+                    if val > best_val:
+                        best_val = val
+
+                        torch.save(
+                            model.state_dict(),
+                            checkpoint_dir / f"split_{run:02d}.pt"
+                        )
                 logger.update_metrics(metrics=metrics, step=step)
 
                 progress_bar.update()

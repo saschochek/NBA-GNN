@@ -4,6 +4,8 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from numpy.linalg import eigvals
+import warnings
+from scipy.sparse.linalg import eigsh, ArpackNoConvergence
 from torch_geometric.utils import (get_laplacian, to_scipy_sparse_matrix,
                                    to_undirected, to_dense_adj)
 from torch_geometric.utils.num_nodes import maybe_num_nodes
@@ -56,7 +58,25 @@ def compute_posenc_stats(data, pe_types, is_undirected, cfg):
             *get_laplacian(undir_edge_index, normalization=laplacian_norm_type,
                            num_nodes=N)
         )
-        evals, evects = np.linalg.eigh(L.toarray())
+        # Use sparse ARPACK only for standalone LapPE (the PascalVOC-SP case).
+        # Other PE types may require the full spectrum; preserve original behavior.
+        if (pe_types == ['LapPE']
+                and L.shape[0] > int(cfg.posenc_LapPE.eigen.max_freqs)):
+            try:
+                n_freq = int(cfg.posenc_LapPE.eigen.max_freqs)
+                evals, evects = eigsh(
+                    L.tocsr().astype(np.float64),
+                    k=n_freq,
+                    which='SM',
+                    tol=1e-8,
+                )
+                order = np.argsort(evals)
+                evals, evects = evals[order], evects[:, order]
+            except (ArpackNoConvergence, RuntimeError, ValueError) as err:
+                warnings.warn(f"Sparse LapPE eigensolver failed ({err}); using dense eigh")
+                evals, evects = np.linalg.eigh(L.toarray())
+        else:
+            evals, evects = np.linalg.eigh(L.toarray())
         
         if 'LapPE' in pe_types:
             max_freqs=cfg.posenc_LapPE.eigen.max_freqs
@@ -194,7 +214,7 @@ def get_lap_decomp_stats(evals, evects, max_freqs, eigvec_norm='L2'):
         Tensor (num_nodes, max_freqs, 1) eigenvalues repeated for each node
         Tensor (num_nodes, max_freqs) of eigenvector values per node
     """
-    N = len(evals)  # Number of nodes, including disconnected nodes.
+    N = evects.shape[0]  # Number of graph nodes
 
     # Keep up to the maximum desired number of frequencies.
     idx = evals.argsort()[:max_freqs]

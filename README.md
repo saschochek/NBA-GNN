@@ -29,6 +29,60 @@ python scripts/run_node_classification.py --owner [your name] --variant gcn --de
 
 Each invocation creates a new folder under `runs/<name>/` with `run.json`, `args.yaml`, and `metrics.yaml`. Git ignores raw runs. The authors’ reference files are in `node_classification/results/`.
 
+## Experiment 1: does removing U-turns help?
+
+The paper forbids U-turns (edge `u→v` feeds `v→w` only if `w ≠ u`), but the released code keeps them. We compare three models on Cora and Wisconsin (10 splits):
+
+| Model | Flags |
+|---|---|
+| GCN | *(none)* |
+| GCN + NBA (released code, keeps U-turns) | `--nbtm` |
+| GCN + NBA + norm (U-turns removed) | `--nbtm --edge_mode strict --gcn_norm paper` |
+
+Removing U-turns needs `--gcn_norm paper`: the original normalisation divides by zero on the non-backtracking graph.
+
+**Run** (from the repo root):
+
+```bash
+python scripts/exp1_check.py      # U-turn rule on A—B—C: released 7 reversals, strict 0
+
+export TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1
+CORA="--dataset cora --model GCN --num_layers 3 --hidden_dim 32 --num_steps 1000 --num_runs 10 --seed 0 --device cpu"
+WISC="--dataset wisconsin --model GCN --num_layers 3 --hidden_dim 512 --lr 3e-5 --dropout 0.2 --num_steps 100 --num_runs 10 --seed 0 --device cpu"
+python node_classification/main.py $CORA --name exp1-gcn-1000
+python node_classification/main.py $CORA --nbtm --name exp1-released-1000
+python node_classification/main.py $CORA --nbtm --edge_mode strict --gcn_norm paper --name exp1-strict-papernorm-1000
+python node_classification/main.py $WISC --name exp1-wisconsin-gcn
+python node_classification/main.py $WISC --nbtm --name exp1-wisconsin-released
+python node_classification/main.py $WISC --nbtm --edge_mode strict --gcn_norm paper --name exp1-wisconsin-strict-papernorm
+
+python scripts/exp1_summary.py    # accuracy table + paired t-tests
+```
+
+Results go to `results2/<dataset>/<name>_01/`.
+
+## Experiment 2: does non-backtracking keep far nodes visible?
+
+On PascalVOC-SP we compare BA-GCN (U-turns allowed) and NBA-GCN (no U-turns) with identical random weights, without training. We measure how strongly a node's output depends on the input of a node d hops away (Jacobian norm, d = 0–10).
+
+- **A:** sensitivity vs distance (10 layers)
+- **B:** the same at depths 2, 4, 6, 8, 10
+- **C:** both models given the same LapPE, to rule it out as the cause
+
+**Run** (from `lrgb/`, with the four-graph pilot as the BA and NBA datasets):
+
+```bash
+export TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1
+COMMON="--graphs 4 --targets-per-graph 10 --seeds 0 1 2 --max-distance 10"
+python scripts/sensitivity/sensitivity_expA.py $COMMON --output-dir results/sensitivity_expA
+python scripts/sensitivity/sensitivity_expB_depth.py $COMMON --depths 2 4 6 8 10 --output-dir results/sensitivity_expB
+python scripts/sensitivity/sensitivity_expC_lappe.py $COMMON --depths 10 --output-dir results/sensitivity_expC
+python scripts/sensitivity/check_linegraphs.py    # BA vs NBA transitions: only U-turns removed
+```
+
+Results go to `lrgb/results/sensitivity_exp{A,B,C}/`.
+
+
 ## Team workflow
 
 Start from the latest `main`. Use `run/<name>` for a reproduction and `exp/<name>/<topic>` for an extension. Open a pull request into `main` with the code or settings needed to rerun the work and a small results summary.

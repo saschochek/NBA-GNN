@@ -94,7 +94,7 @@ class VOCSuperpixels_lg(InMemoryDataset):
         assert slic_compactness in [10, 30]
         super().__init__(root, transform, pre_transform, pre_filter)
         path = osp.join(self.processed_dir, f'{split}.pt')
-        self.data, self.slices = torch.load(path)
+        self.data, self.slices = torch.load(path, weights_only=False)
         
     
     @property

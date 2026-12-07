@@ -6,12 +6,13 @@ import logging
 import graphgps  # noqa, register custom modules
 
 from torch_geometric.graphgym.cmd_args import parse_args
-from torch_geometric.graphgym.config import (cfg, dump_cfg,
-                                             set_agg_dir, set_cfg, load_cfg,
-                                             makedirs_rm_exist)
+from torch_geometric.graphgym.config import (
+    cfg, dump_cfg, set_cfg, load_cfg, makedirs_rm_exist
+)
+from graphgps.optimizer.extra_optimizers import ExtendedSchedulerConfig
 from torch_geometric.graphgym.loader import create_loader
 from torch_geometric.graphgym.logger import set_printing
-from torch_geometric.graphgym.optimizer import create_optimizer, \
+from torch_geometric.graphgym.optim import create_optimizer, \
     create_scheduler, OptimizerConfig, SchedulerConfig
 from torch_geometric.graphgym.model_builder import create_model
 from torch_geometric.graphgym.train import train
@@ -36,9 +37,18 @@ def new_optimizer_config(cfg):
 
 
 def new_scheduler_config(cfg):
-    return SchedulerConfig(scheduler=cfg.optim.scheduler,
-                           steps=cfg.optim.steps, lr_decay=cfg.optim.lr_decay,
-                           max_epoch=cfg.optim.max_epoch)
+    return ExtendedSchedulerConfig(
+        scheduler=cfg.optim.scheduler,
+        steps=list(cfg.optim.steps),
+        lr_decay=cfg.optim.lr_decay,
+        max_epoch=cfg.optim.max_epoch,
+        num_warmup_epochs=cfg.optim.num_warmup_epochs,
+        reduce_factor=cfg.optim.reduce_factor,
+        schedule_patience=cfg.optim.schedule_patience,
+        min_lr=cfg.optim.min_lr,
+        train_mode=cfg.train.mode,
+        eval_period=cfg.train.eval_period,
+    )
 
 
 def custom_set_out_dir(cfg, cfg_fname, name_tag):
@@ -125,10 +135,22 @@ def select_gpu_with_most_free_memory():
 
 
 if __name__ == '__main__':
-    # Load cmd line args
+    # # Load cmd line args
+    # args = parse_args()
+    # # Load config file
+    # set_cfg(cfg)
+    # load_cfg(cfg, args)
+    # if __name__ == '__main__':
+    # Load command-line arguments
     args = parse_args()
-    # Load config file
+
+    # Initialize GraphGym configuration
     set_cfg(cfg)
+
+    # Compatibility with the older NBA-GNN configuration
+    cfg.train.mode = 'standard'
+
+    # Load YAML and command-line overrides
     load_cfg(cfg, args)
     custom_set_out_dir(cfg, args.cfg_file, cfg.name_tag)
     dump_cfg(cfg)
@@ -142,8 +164,21 @@ if __name__ == '__main__':
         cfg.dataset.split_index = split_index
         cfg.seed = seed
         cfg.run_id = run_id
+        # seed_everything(cfg.seed)
+        # auto_select_device()
         seed_everything(cfg.seed)
-        auto_select_device()
+
+        # Device selection for macOS / CPU / CUDA
+        if cfg.accelerator == "cpu":
+            cfg.device = "cpu"
+        elif cfg.accelerator == "mps":
+            cfg.device = "mps"
+        elif cfg.accelerator in ("cuda", "gpu"):
+            cfg.device = "cuda" if torch.cuda.is_available() else "cpu"
+        else:
+            raise ValueError(f"Unsupported accelerator: {cfg.accelerator}")
+
+        logging.info(f"Training device: {cfg.device}")
         
         if cfg.train.finetune:
             cfg = load_pretrained_model_cfg(cfg)
@@ -151,8 +186,21 @@ if __name__ == '__main__':
                      f"split_index={cfg.dataset.split_index}")
         logging.info(f"    Starting now: {datetime.datetime.now()}")
         # Set machine learning pipeline
+        # loaders = create_loader()
         loaders = create_loader()
-            
+
+  
+        if cfg.dataset.format in (
+            "PyG-VOCSuperpixels",
+            "PyG-VOCSuperpixels_lg",
+            "PyG-VOCSuperpixels_lg_bt",
+        ):
+            logging.info(
+                f"Classes inferred from pilot: {cfg.share.dim_out}"
+            )
+            cfg.share.dim_out = 21
+            logging.info("Using the full PascalVOC-SP output dimension: 21")
+
         loggers = create_logger()
         model = create_model()
             

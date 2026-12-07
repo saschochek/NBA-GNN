@@ -4,8 +4,13 @@
 /node_classification/results2/
 /DATA/
 /node_classification/DATA/
+/lrgb/datasets_official/
 
 # Local Python files
 .venv/
 __pycache__/
 *.py[cod]
+.DS_Store
+
+# Line-graph cache rebuilt by node_classification
+/nbtm/

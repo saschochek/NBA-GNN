@@ -118,11 +118,21 @@ class VOCSuperpixels(InMemoryDataset):
         return ['train.pt', 'val.pt', 'test.pt']
 
     def download(self):
-        shutil.rmtree(self.raw_dir)
-        path = download_url(self.url[self.slic_compactness][self.name], self.root)
-        extract_zip(path, self.root)
-        os.rename(osp.join(self.root, 'voc_superpixels_' + self.name), self.raw_dir)
-        os.unlink(path)
+        processed_files = [
+            osp.join(self.processed_dir, filename)
+            for filename in self.processed_file_names
+        ]
+
+        print("Checking processed files:", processed_files)
+
+        if all(osp.isfile(path) for path in processed_files):
+            print("Using existing PascalVOC-SP processed dataset")
+            return
+
+        raise FileNotFoundError(
+            "Processed dataset not found at the expected paths. "
+            "Refusing to download from the broken Dropbox URL."
+        )
     
     def process(self):
         for split in ['train', 'val', 'test']:

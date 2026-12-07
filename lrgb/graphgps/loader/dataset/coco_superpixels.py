@@ -114,10 +114,26 @@ class COCOSuperpixels(InMemoryDataset):
         return ['train.pt', 'val.pt', 'test.pt']
 
     def download(self):
-        shutil.rmtree(self.raw_dir)
-        path = download_url(self.url[self.slic_compactness][self.name], self.root)
+        processed_files = [
+            osp.join(self.processed_dir, filename)
+            for filename in self.processed_file_names
+        ]
+
+        if all(osp.isfile(path) for path in processed_files):
+            print("Using existing PascalVOC-SP processed dataset")
+            return
+
+        # Original download logic
+        shutil.rmtree(self.raw_dir, ignore_errors=True)
+        path = download_url(
+            self.url[self.slic_compactness][self.name],
+            self.root
+        )
         extract_zip(path, self.root)
-        os.rename(osp.join(self.root, 'coco_superpixels_' + self.name), self.raw_dir)
+        os.rename(
+            osp.join(self.root, 'voc_superpixels_' + self.name),
+            self.raw_dir
+        )
         os.unlink(path)
         
     def label_remap(self):

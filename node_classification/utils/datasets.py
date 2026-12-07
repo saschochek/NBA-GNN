@@ -12,7 +12,7 @@ import pickle
 
 class Dataset:
     def __init__(self, name, add_self_loops=False, device='cpu', use_sgc_features=False, use_identity_features=False,
-                 use_adjacency_features=False, do_not_use_original_features=False, nbtm=False, PE=False, PE_k=5):
+                 use_adjacency_features=False, do_not_use_original_features=False, nbtm=False, PE=False, PE_k=5, edge_mode="released"): # added edge_mode parameter
 
         if do_not_use_original_features and not any([use_sgc_features, use_identity_features, use_adjacency_features]):
             raise ValueError('If original node features are not used, at least one of the arguments '
@@ -64,7 +64,7 @@ class Dataset:
 
         if nbtm: 
             print(f'preparing for non-backtraking GNN.. ')
-            graph, node_features, labels = self.nbtm_processing(name, PE, graph, node_features, labels)
+            graph, node_features, labels = self.nbtm_processing(name, PE, graph, node_features, labels, edge_mode=edge_mode) # added edge_mode argument
 
         num_classes = len(labels.unique())
         num_targets = 1 if num_classes == 2 else num_classes
@@ -180,41 +180,118 @@ class Dataset:
 
         return node_features
     
+    # @staticmethod
+    # def nbtm_processing(name, PE, graph, node_features, labels):
+    #     if not os.path.exists('nbtm'):
+    #         os.makedirs('nbtm')
+    #     file_name = os.path.join('nbtm', f'{name.replace("-", "_")}_{PE}.pickle')
+    #     if os.path.isfile(file_name):
+    #         with open(file_name, 'rb') as f:
+    #             data = pickle.load(f)
+    #             nbtm_graph = data['nbtm_graph']
+    #             x = data['x']
+    #             y = data['y']
+    #     else: 
+    #         node_edges = graph.edges()[0]
+    #         neighbor_edges = graph.edges()[1]
+    #         num_edges = graph.edges()[0].size(dim=0)
+
+    #         node_x = torch.index_select(node_features, 0, node_edges)
+    #         neighbor_x = torch.index_select(node_features, 0, neighbor_edges)
+    #         x = torch.cat((node_x,neighbor_x), axis=1)
+    #         y = labels
+
+    #         new_edge = torch.empty((2,0), dtype=int)
+    #         for j in tqdm(range(num_edges)):
+    #             end_point = neighbor_edges[j]
+    #             neighbors = torch.reshape((node_edges==end_point).nonzero(),(1,-1))
+    #             j_edge = torch.cat((j*torch.ones_like(neighbors),neighbors), axis=0)
+    #             new_edge = torch.cat((new_edge,j_edge), axis=1)
+
+    #         nbtm_graph = dgl.graph((new_edge[0, :], new_edge[1, :]), num_nodes=len(x), idtype=torch.int)
+    #         data = {}
+    #         data['nbtm_graph'] =nbtm_graph 
+    #         data['x'] =x
+    #         data['y'] =y 
+    #         with open(file_name, 'wb') as f:
+    #             pickle.dump(data, f, pickle.HIGHEST_PROTOCOL)
+
+    #     return nbtm_graph, x, y 
+
     @staticmethod
-    def nbtm_processing(name, PE, graph, node_features, labels):
-        if not os.path.exists('nbtm'):
-            os.makedirs('nbtm')
-        file_name = os.path.join('nbtm', f'{name.replace("-", "_")}_{PE}.pickle')
+    def nbtm_processing(
+        name, PE, graph, node_features, labels,
+        edge_mode="released"
+    ):
+        if edge_mode not in ("released", "strict"):
+            raise ValueError(f"Invalid edge mode: {edge_mode}")
+
+        os.makedirs("nbtm", exist_ok=True)
+
+        # Separate caches prevent mixing graph versions
+        file_name = os.path.join(
+            "nbtm",
+            f"{name.replace('-', '_')}_{PE}_{edge_mode}.pickle"
+        )
+
         if os.path.isfile(file_name):
-            with open(file_name, 'rb') as f:
+            with open(file_name, "rb") as f:
                 data = pickle.load(f)
-                nbtm_graph = data['nbtm_graph']
-                x = data['x']
-                y = data['y']
-        else: 
-            node_edges = graph.edges()[0]
-            neighbor_edges = graph.edges()[1]
-            num_edges = graph.edges()[0].size(dim=0)
 
-            node_x = torch.index_select(node_features, 0, node_edges)
-            neighbor_x = torch.index_select(node_features, 0, neighbor_edges)
-            x = torch.cat((node_x,neighbor_x), axis=1)
-            y = labels
+            return data["nbtm_graph"], data["x"], data["y"]
 
-            new_edge = torch.empty((2,0), dtype=int)
-            for j in tqdm(range(num_edges)):
-                end_point = neighbor_edges[j]
-                neighbors = torch.reshape((node_edges==end_point).nonzero(),(1,-1))
-                j_edge = torch.cat((j*torch.ones_like(neighbors),neighbors), axis=0)
-                new_edge = torch.cat((new_edge,j_edge), axis=1)
+        node_edges, neighbor_edges = graph.edges()
+        num_edges = graph.num_edges()
 
-            nbtm_graph = dgl.graph((new_edge[0, :], new_edge[1, :]), num_nodes=len(x), idtype=torch.int)
-            data = {}
-            data['nbtm_graph'] =nbtm_graph 
-            data['x'] =x
-            data['y'] =y 
-            with open(file_name, 'wb') as f:
-                pickle.dump(data, f, pickle.HIGHEST_PROTOCOL)
+        node_x = torch.index_select(
+            node_features, 0, node_edges
+        )
+        neighbor_x = torch.index_select(
+            node_features, 0, neighbor_edges
+        )
 
-        return nbtm_graph, x, y 
+        x = torch.cat((node_x, neighbor_x), dim=1)
+        y = labels
+
+        sources = []
+        targets = []
+
+        for j in tqdm(range(num_edges)):
+
+            # Current directed edge: u -> v
+            u = node_edges[j]
+            v = neighbor_edges[j]
+
+            # Find every candidate edge v -> w
+            candidates = torch.where(node_edges == v)[0]
+
+            if edge_mode == "strict":
+                # Remove immediate reversal v -> u
+                candidates = candidates[
+                    neighbor_edges[candidates] != u
+                ]
+
+            sources.extend([j] * len(candidates))
+            targets.extend(candidates.tolist())
+
+        new_src = torch.tensor(sources, dtype=torch.int)
+        new_dst = torch.tensor(targets, dtype=torch.int)
+
+        nbtm_graph = dgl.graph(
+            (new_src, new_dst),
+            num_nodes=num_edges,
+            idtype=torch.int
+        )
+
+        data = {
+            "nbtm_graph": nbtm_graph,
+            "x": x,
+            "y": y
+        }
+
+        with open(file_name, "wb") as f:
+            pickle.dump(data, f, pickle.HIGHEST_PROTOCOL)
+
+        return nbtm_graph, x, y
+
             

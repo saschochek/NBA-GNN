@@ -8,14 +8,17 @@ from torchmetrics.functional import (
     accuracy,
     average_precision,
     confusion_matrix,
-    f1,
-    fbeta,
     precision_recall_curve,
     precision,
     recall,
     auroc,
     mean_absolute_error,
     mean_squared_error,
+)
+
+from torchmetrics.functional.classification import (
+    multiclass_f1_score,
+    multiclass_fbeta_score,
 )
 from torchmetrics.utilities import reduce
 
@@ -175,8 +178,8 @@ METRICS_CLASSIFICATION = {
     "averageprecision": average_precision,
     "auroc": auroc,
     "confusionmatrix": confusion_matrix,
-    "f1": f1,
-    "fbeta": fbeta,
+    "f1": multiclass_f1_score,
+    "fbeta": multiclass_fbeta_score,
     "precisionrecallcurve": precision_recall_curve,
     "precision": precision,
     "recall": recall,
