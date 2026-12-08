@@ -4,18 +4,18 @@
 
 **Format:** the iCorsi template. The structure below follows the ML Reproducibility Challenge layout (reproml.org) the instructions point to; adapt the headings to the template. The page budget assumes 8 pages without references and appendix.
 
-**Proposed owners** (to agree on): **S** = Sascha, **M** = Mykola, **V** = Viktoria.
+**Proposed owners** (to agree on): **A** = Alexandra Komarova, **M** = Mykola, **V** = Viktoria.
 
 | # | Section | Pages | Owner | Status of the material |
 |---|---|---|---|---|
-| 0 | Reproducibility summary / abstract | 0.5 | S | write last |
+| 0 | Reproducibility summary / abstract | 0.5 | A | write last |
 | 1 | Introduction | 0.5 | M | — |
 | 2 | Background: the method | 1 | M | — |
-| 3 | Scope: the paper's claims | 0.5 | S | ready (below) |
+| 3 | Scope: the paper's claims | 0.5 | A | ready (below) |
 | 4 | Methodology and setup | 1 | V | ready (runs logged) |
-| 5 | Results: reproducing the paper | 1.5 | S + V | ready, Peptides-struct / VOC missing |
+| 5 | Results: reproducing the paper | 1.5 | A + V | ready, Peptides-struct / VOC missing |
 | 6 | Results beyond the paper | 2 | all | ready except Mykola's numbers |
-| 7 | Discussion: easy, hard, findings in the code | 0.75 | S | ready |
+| 7 | Discussion: easy, hard, findings in the code | 0.75 | A | ready |
 | 8 | Proposed extensions and conclusion | 0.25 | M | — |
 | | References, appendix | extra | all | — |
 
@@ -44,8 +44,8 @@ Key sentence draft: *"The accuracy gains of NBA-GNN on heterophilic node classif
 
 | Claim | Paper | Tested by | Verdict |
 |---|---|---|---|
-| C1. NBA improves GCN / SAGE / GAT on node classification, especially on heterophilic graphs | Table 3 | S (WebKB grid, Cora), V (all 6 datasets) | **Reproduced with the released code**, robust over seeds (5.1, 6.1). **But** with the readout the paper describes (Eq. 4) the WebKB gains vanish (6.5) |
-| C2. NBA reaches strong results on long-range benchmarks (LRGB) | Table 2 | V (Peptides-func, 3 backbones × ±LapPE) | **Partly**: Peptides-func done; Peptides-struct and PascalVOC-SP not run (compute) |
+| C1. NBA improves GCN / SAGE / GAT on node classification, especially on heterophilic graphs | Table 3 | A (WebKB grid, Cora), V (all 6 datasets) | **Reproduced with the released code**, robust over seeds (5.1, 6.1). **But** with the readout the paper describes (Eq. 4) the WebKB gains vanish (6.5) |
+| C2. NBA reaches strong results on long-range benchmarks (LRGB) | Tables 1–2 | V (Peptides-func, 3 backbones × ±LapPE) | **Partly**: Peptides-func done; Peptides-struct and PascalVOC-SP not run (compute) |
 | C3. Non-backtracking reduces over-squashing (higher sensitivity to distant nodes) | Prop. 3, Fig. | M (Exp 2, Jacobian sensitivity) | **TODO: Mykola's numbers** |
 | C4. The gain comes from removing U-turns | implicit throughout | M (Exp 1, strict vs released), V (depth, leaf reversals) | **Questioned**: released node-classification code keeps U-turns (finding 1), and the gains depend on an undocumented readout (finding 4, section 6.5) |
 | C5. Begrudging backtracking at leaves helps | Sec. 3 | V (leaf reversals) | **No measurable effect** (−1.4 to +0.5 pp, within noise) |
@@ -56,19 +56,19 @@ Key sentence draft: *"The accuracy gains of NBA-GNN on heterophilic node classif
 - **Code:** the authors' repository, verified identical to upstream; our changes are only launchers, logging and the fixes in section 7. Name the branches and the commit used.
 - **Node classification:** DGL; 6 datasets; geom-gcn 60/20/20 splits, 10 fixed splits (finding 3: not the split the paper cites); the authors' saved settings (hidden 512, lr 3e-5, dropout 0.2, LayerNorm); layers 3/4/5 picked by validation accuracy, as in the authors' `read_results.py`.
 - **LRGB:** GraphGPS / PyG; the authors' "best" configs; 300 epochs × 3 seeds.
-- **Hardware and cost table:** CPU laptop (S), CUDA GPU (V), MPS (M); wall time and memory from `resources.json` (V's `table-3/runs.csv`, S's `compare_table3.py`). Example: Cora NBA-GCN about 80 min on CPU; WebKB 1–4 min per config.
+- **Hardware and cost table:** CPU laptop (A), CUDA GPU (V), MPS (M); wall time and memory from `resources.json` (V's `table-3/runs.csv`, A's `compare_table3.py`). Example: Cora NBA-GCN about 80 min on CPU; WebKB 1–4 min per config.
 - **Statistics:** every comparison is paired over the same 10 splits (paired t-test and Wilcoxon); seed study with 5 seeds.
 
 ## 5. Results: reproducing the paper (≈ 1.5 pages)
 
-### 5.1 Table 3, node classification (S + V)
+### 5.1 Table 3, node classification (A + V)
 
-- **One compact table:** rows = backbone × {base, NBA}, columns = 6 datasets, cells = "ours (paper)" or the difference in pp. Sources: S's `python scripts/compare_table3.py --owner alexa` (WebKB × GCN/SAGE/GAT, Cora GCN) and V's `results/viktoria/reproduction/table-3/runs.csv` (GCN on all 6, SAGE/GAT on Cornell/Wisconsin).
-- Headline: **19 of 20 of S's cells lie within 1 paper std**. The one exception is Cornell GCN at 4 layers: validation picked 4 layers, and at the authors' 3 layers it is within range.
+- **One compact table:** rows = backbone × {base, NBA}, columns = 6 datasets, cells = "ours (paper)" or the difference in pp. Sources: A's `python scripts/compare_table3.py --owner alexa` (WebKB × GCN/SAGE/GAT, Cora GCN) and V's `results/viktoria/reproduction/table-3/runs.csv` (GCN on all 6, SAGE/GAT on Cornell/Wisconsin).
+- Headline: **19 of 20 of A's cells lie within 1 paper std**. The one exception is Cornell GCN at 4 layers: validation picked 4 layers, and at the authors' 3 layers it is within range.
 - Cora: GCN 86.40 vs 86.58, NBA-GCN 87.46 vs 87.22. NBA wins on 9 of 10 splits (p < 0.001). **Note:** in the authors' own files, Cora's gain is *not* significant (p = 0.067).
 - Not run: Cora / CiteSeer / PubMed with SAGE / GAT (hours per config on CPU). State this.
 
-### 5.2 Table 2, LRGB (V)
+### 5.2 Paper Table 1, LRGB (V)
 
 - Peptides-func test AP, mean of 3 seeds: NBA-GCN 0.696, +LapPE 0.717; NBA-GINE 0.661 / 0.663; NBA-GatedGCN 0.672 / 0.685. **TODO:** add the paper's values from Table 2 and the difference.
 - Peptides-struct and PascalVOC-SP: code ready (V's `run_lrgb.py`, S's `build_peptides.py`) but not run in time. Explain the compute cost.
@@ -76,7 +76,7 @@ Key sentence draft: *"The accuracy gains of NBA-GNN on heterophilic node classif
 
 ## 6. Results beyond the paper (≈ 2 pages, the "critically validate" part)
 
-### 6.1 Seed study (S), source `my_results/seed_study.md`
+### 6.1 Seed study (A), source `my_results/seed_study.md`
 
 - The paper's ± covers split noise only. We reran GCN and NBA-GCN on WebKB with 5 seeds.
 - NBA beats GCN for **all 15 seeds and on every split** (Texas +5.7, Wisconsin +14.1, Cornell +6.1 pp; p ≤ 0.001).
@@ -102,7 +102,7 @@ Key sentence draft: *"The accuracy gains of NBA-GNN on heterophilic node classif
 - **TODO (Mykola): curve + one-sentence result.** This tests Prop. 3 directly.
 - **Figure 4:** sensitivity vs distance.
 
-### 6.5 Readout ablation (S), source `my_results/readout_study.md`
+### 6.5 Readout ablation (A), source `my_results/readout_study.md`
 
 - Finding 4: the paper's Eq. 4 aggregates **incoming** edges, the code **outgoing** ones. NBA-GCN on WebKB, readout out / in / both, seeds 0–2.
 - **Result:** with the paper's readout, the NBA gain over GCN disappears. It goes from +4.7 / +14.6 / +7.1 pp (released) to −2.6 / −0.9 / −7.4 pp on Texas / Wisconsin / Cornell. `in` is worse than `out` on every split and seed (−7 to −15 pp, p < 0.001).
@@ -153,10 +153,10 @@ Conclusion in 3 sentences: claim C1 reproduced and robust; the mechanism (C4) is
 |---|---|---|
 | Exp 1 and Exp 2 results committed, with a short summary | Mykola | 3, 6.2, 6.4 |
 | Paper's Table 2 values next to our Peptides-func numbers | Viktoria | 5.2 |
-| ~~Readout ablation table~~ done (`readout_study.md`) | Sascha | 6.5 |
+| ~~Readout ablation table~~ done (`readout_study.md`) | Alexandra | 6.5 |
 | Figures 1–4 | split up | 2, 6 |
 | Merge all branches into `main` + README per experiment | all | code submission |
 | Check: does a report draft already exist (Overleaf)? | all | everything |
 | Email the TAs with report + repo link | one person | submission |
 
-Presentation (Dec 18, 20 min, everyone speaks) can reuse this structure: S = reproduction + seed study, M = method + Exp 1/2, V = LRGB + depth / leaf.
+Presentation (Dec 18, 20 min, everyone speaks) can reuse this structure: A = reproduction + seed study, M = method + Exp 1/2, V = LRGB + depth / leaf.

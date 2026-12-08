@@ -71,7 +71,7 @@ def noise_rows(runs, paper):
         seeds = sorted(by_seed)
         grid = np.stack([by_seed[s] for s in seeds])          # seeds x splits
         seed_means = grid.mean(axis=1)                         # one number per seed, like a paper table entry
-        split_sd = grid.std(axis=1, ddof=0).mean()             # the paper's ± (population std over splits)
+        split_sd = grid.std(axis=1, ddof=0).mean()             # the paper's ± (std over the 10 runs)
         seed_sd = seed_means.std(ddof=1) if len(seeds) > 1 else float("nan")
         p_mean, p_sd = paper.get((dataset, variant), (float("nan"), float("nan")))
         inside = seed_means.min() <= p_mean <= seed_means.max()
@@ -121,10 +121,10 @@ def main():
         f"## Where the noise comes from ({args.model}, {args.layers} layers)",
         "",
         "Test accuracy in %. *Seed SD* = spread of the 10-split mean across seeds. "
-        "*Split SD* = the paper's ± (std over the 10 splits), averaged over seeds. "
+        "*Run SD* = the paper's ± (std over the 10 runs; split and initialisation mixed), averaged over seeds. "
         "*Paper inside range* = the paper's mean lies between our lowest and highest seed mean.",
         "",
-        "| Dataset | Model | Seeds | Mean (all) | Range of seed means | Seed SD | Split SD | Paper | Paper inside range |",
+        "| Dataset | Model | Seeds | Mean (all) | Range of seed means | Seed SD | Run SD | Paper | Paper inside range |",
         "|---|---|---|---|---|---|---|---|---|",
         *noise_rows(runs, paper),
         "",

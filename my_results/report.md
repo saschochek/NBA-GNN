@@ -1,4 +1,4 @@
-# Results report: NBA-GNN reproduction (Sascha / owner `alexa`)
+# Results report: NBA-GNN reproduction (Alexandra Komarova, run owner `alexa`)
 
 **Goal:** collect everything run and checked so far in one place: what reproduced, what did not, and what we found in the authors' code.
 
