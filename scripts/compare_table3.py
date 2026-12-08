@@ -35,6 +35,8 @@ def load_our_runs(owner):
         command = json.loads(run_json.read_text(encoding="utf-8"))["command"]
         if flag_value(command, "--num_runs") != "10" or flag_value(command, "--hidden_dim") != "512":
             continue  # smoke test
+        if flag_value(command, "--seed") not in (None, "0"):
+            continue  # seed study (scripts/seed_study.py); Table 3 uses seed 0
         metrics_files = list(run_dir.glob("outputs/*/*/metrics.yaml"))
         if not metrics_files:
             continue  # unfinished or failed

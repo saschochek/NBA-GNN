@@ -29,6 +29,7 @@ def main():
     parser.add_argument("--models", nargs="+", choices=MODELS, default=["GCN", "SAGE", "GAT"])
     parser.add_argument("--variants", nargs="+", choices=VARIANTS, default=VARIANTS)
     parser.add_argument("--layers", nargs="+", type=int, choices=[3, 4, 5], default=[3, 4, 5])
+    parser.add_argument("--seeds", nargs="+", type=int, default=[0])
     parser.add_argument("--profile", choices=["smoke", "reference"], default="reference")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--docker", action="store_true")
@@ -40,11 +41,12 @@ def main():
         for model in args.models:
             for variant in args.variants:
                 for layers in args.layers:
-                    name = run_name(dataset, model, variant, layers, args.profile)
-                    if is_done(args.owner, name, dataset):
-                        print(f"skip (done) {name}")
-                    else:
-                        todo.append((dataset, model, variant, layers, name))
+                    for seed in args.seeds:
+                        name = run_name(dataset, model, variant, layers, args.profile, seed)
+                        if is_done(args.owner, name, dataset):
+                            print(f"skip (done) {name}")
+                        else:
+                            todo.append((dataset, model, variant, layers, seed, name))
 
     print(f"{len(todo)} configs to run", flush=True)
     if args.dry_run:
@@ -53,12 +55,12 @@ def main():
         return
 
     failed = []
-    for i, (dataset, model, variant, layers, name) in enumerate(todo, 1):
+    for i, (dataset, model, variant, layers, seed, name) in enumerate(todo, 1):
         print(f"[{i}/{len(todo)}] {name}", flush=True)
         command = [
             sys.executable, str(REPO / "scripts" / "run_node_classification.py"),
             "--owner", args.owner, "--dataset", dataset, "--model", model,
-            "--variant", variant, "--num_layers", str(layers),
+            "--variant", variant, "--num_layers", str(layers), "--seed", str(seed),
             "--profile", args.profile, "--device", args.device,
         ]
         if args.docker:

@@ -26,9 +26,11 @@ def reference_steps(dataset, variant):
     return 100  # texas, wisconsin, cornell
 
 
-def run_name(dataset, model, variant, num_layers, profile):
+def run_name(dataset, model, variant, num_layers, profile, seed=0):
+    """Seed 0 (main.py's default) keeps the old name, so earlier runs still count."""
     prefix = "nbtm_" if variant == "nbtm" else ""
-    return f"{dataset}-{prefix}{model}_l{num_layers}-{profile}"
+    suffix = f"-s{seed}" if seed != 0 else ""
+    return f"{dataset}-{prefix}{model}_l{num_layers}-{profile}{suffix}"
 
 
 def build_training_args(args):
@@ -37,12 +39,12 @@ def build_training_args(args):
         num_steps = reference_steps(args.dataset, args.variant)
     else:
         hidden_dim, num_runs, num_steps = 32, 1, 2
-    name = run_name(args.dataset, args.model, args.variant, args.num_layers, args.profile)
+    name = run_name(args.dataset, args.model, args.variant, args.num_layers, args.profile, args.seed)
     training_args = [
         "--dataset", args.dataset, "--model", args.model, "--device", args.device,
         "--num_layers", str(args.num_layers), "--hidden_dim", str(hidden_dim),
         "--num_runs", str(num_runs), "--num_steps", str(num_steps),
-        "--name", name,
+        "--seed", str(args.seed), "--name", name,
     ]
     if args.variant == "nbtm":
         training_args.append("--nbtm")
@@ -57,6 +59,8 @@ def main():
     parser.add_argument("--variant", choices=VARIANTS, required=True,
                         help="base = plain model, nbtm = authors' --nbtm implementation.")
     parser.add_argument("--num_layers", type=int, choices=[3, 4, 5], default=3)
+    parser.add_argument("--seed", type=int, default=0,
+                        help="Random seed for weight initialisation (splits stay fixed).")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--docker", action="store_true")
     parser.add_argument("--profile", choices=["smoke", "reference"], default="smoke")
