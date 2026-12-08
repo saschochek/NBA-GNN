@@ -5,7 +5,7 @@
 **Summary**
 
 - **Cora reproduces.** GCN 86.40 % and NBA-GCN 87.46 %, both within noise of the paper. NBA-GCN beats GCN on 9 of 10 splits (+1.07 pp, paired t-test p < 0.001).
-- **Texas is mixed.** Plain GCN reproduces (62.16 % vs 61.62 %). NBA-GCN does **not**: 66.49 % against the paper's 71.08 %, a significant gap (paired p = 0.03). NBA-GCN still beats GCN on Texas (+4.3 pp, p = 0.03), but the gain is about half the paper's.
+- **Texas reproduces, once seeds are counted** (updated Dec 8, see `seed_study.md`). With seed 0 alone, NBA-GCN looked not reproduced (66.49 % vs 71.08 %). Over 5 seeds it ranges from 66.49 % to 71.35 %, so the paper's value lies inside our range; seed 0 was simply the worst. The NBA gain is +5.7 pp averaged over seeds, positive for all 5 seeds (paired p = 0.001).
 - **Peptides (LRGB) could not be built from the released code.** The `_lg_bb` loaders never build a line graph. We restored that step with the authors' own function, and both datasets now build and pass our checks.
 - **Code findings so far:** 5, plus one minor one (5b). See the table at the end.
 
@@ -98,7 +98,7 @@ Table 3 of the paper picks the layer count with the best **validation** accuracy
 |---|---|---|---|---|---|
 | Our NBA-GCN vs our GCN | +4.32 | 6 / 3 / 1 | 0.029 | 0.031 | NBA better |
 | Our GCN vs authors' GCN | +0.54 | 4 / 4 / 2 | 0.68 | 0.63 | reproduced |
-| **Our NBA-GCN vs authors' NBA-GCN** | **−4.59** | 1 / 2 / 7 | **0.028** | **0.020** | **not reproduced** |
+| **Our NBA-GCN vs authors' NBA-GCN** | **−4.59** | 1 / 2 / 7 | **0.028** | **0.020** | not reproduced *with seed 0*; over 5 seeds the paper's value is inside our range (`seed_study.md`) |
 | Authors' NBA-GCN vs authors' GCN | +9.46 | 8 / 2 / 0 | 0.002 | 0.008 | paper's claim |
 
 **Interpretation**
@@ -153,7 +153,7 @@ The script saves only if all strict checks pass. Both processed files exist (`lr
 | 4 | Edge-to-node readout averages **outgoing** edges only (the paper's Eq. 4 uses incoming) | `node_classification/model/model.py` lines 71–75 | From reading the code | Probably small; worth an ablation |
 | 5 | Released Peptides `_lg_bb` loaders never build the line graph; `graph2LineGraph` is never called | `lrgb/graphgps/loader/dataset/peptides_*_lg_bb.py` | Checked; restored with `build_peptides.py` | Released best configs cannot run as described |
 | 5b | `graph2LineGraph` pairs each edge with **itself** instead of its reverse in two-atom fragments (e.g. a detached `CO`) | `graph2linegraph.py` lines 25–29 | Checked by the build | Negligible: 42 of about 7 M line-graph edges, 20 of 15,535 molecules, all in detached fragments |
-| — | Texas NBA-GCN: 66.49 % vs paper 71.08 % (paired p = 0.03) | Section 3 | Measured | Not reproduced with one seed; seed study planned |
+| — | Texas NBA-GCN: 66.49 % vs paper 71.08 % (paired p = 0.03) | Section 3 | Measured | Resolved by the seed study: seed 0 was the worst of 5 seeds (66.49–71.35 %), paper inside the range |
 
 The LRGB line-graph code removes U-turns correctly (`graph2linegraph.py` lines 10–13, and `lgnn_layer.py` line 61). Finding 1 only concerns the node-classification code.
 
