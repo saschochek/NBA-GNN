@@ -1,0 +1,10 @@
+{
+  "status": "ok",
+  "wall_time_s": 184.9,
+  "peak_rss_mb": 971.81640625,
+  "host": "92c48c323bb3",
+  "python": "3.12.3",
+  "torch": "2.8.0a0+5228986c39.nv25.05",
+  "gpu": null,
+  "cpu_threads": 8
+}
