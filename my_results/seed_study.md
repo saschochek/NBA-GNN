@@ -1,21 +1,19 @@
 # Seed study: is the NBA gain larger than random-initialisation noise?
 
-**Goal:** the paper reports each result as mean ± std over the 10 fixed data splits, from **one** random seed. That ± never includes the noise from the random starting weights. Here we rerun GCN and NBA-GCN with seeds 0–4 (same 10 splits) to measure that noise, and check whether the NBA gain holds up against it.
+**Goal:** the paper reports each result as mean ± std over the 10 fixed data splits, from **one** random seed. That ± never includes the noise from the random starting weights. Here we rerun GCN and NBA-GCN with seeds 0–4 (same 10 splits) on the three WebKB datasets to measure that noise, and check whether the NBA gain holds up against it.
 
-**Status (Dec 8): partial, 14 of 24 new runs done.** The sweep stopped when the session ended.
+**Status: complete** (Dec 8). 30 configurations = 3 datasets × 2 models × 5 seeds, each over 10 splits (300 trained models).
 
-| Dataset | GCN seeds | NBA-GCN seeds |
-|---|---|---|
-| Texas | 5 / 5 ✅ | 5 / 5 ✅ |
-| Wisconsin | 5 / 5 ✅ | 2 / 5 |
-| Cornell | 1 / 5 | 1 / 5 |
+**Main results**
 
-**Main results so far**
-
-1. **Texas is reproduced after all.** With 5 seeds, NBA-GCN ranges from 66.49 % to 71.35 %, and the paper's 71.08 % lies inside that range. Our earlier single-seed run (66.49 %, seed 0) was the unluckiest of the five, so the earlier "not reproduced" verdict in `report.md` came from one seed.
-2. **NBA-GCN depends much more on the seed than plain GCN.** On Texas the seed-to-seed spread is 1.91 pp for NBA-GCN and 0.43 pp for GCN, about 4–5× larger. The paper does not report this.
-3. **The NBA gain survives seed noise.** On Texas it is positive for all 5 seeds (+4.1 to +8.9 pp, mean +5.7). After averaging over seeds, NBA wins on all 10 splits (paired t-test p = 0.001). On Wisconsin the gain is about +15 pp for both seeds run so far, much larger than any noise.
-4. **Split noise is still the biggest source of variation** (std 4–6 pp across splits, against 0.4–1.9 pp across seeds). With 37 test nodes (Texas), one node is 2.7 pp.
+1. **The NBA gain is robust to seed noise on all three datasets.** NBA-GCN beats GCN for **every one of the 15 seeds**, and after averaging over seeds it wins on **all 10 splits** of every dataset (paired t-test p ≤ 0.001).
+   - Texas: +5.7 pp.
+   - Wisconsin: +14.1 pp.
+   - Cornell: +6.1 pp.
+2. **Texas is reproduced after all.** NBA-GCN ranges from 66.49 % to 71.35 % over seeds, and the paper's 71.08 % lies inside that range. Our earlier single-seed run (seed 0, 66.49 %) was the worst of the five, so the earlier "not reproduced" verdict came from one seed.
+3. **The paper's Texas gain (+9.5 pp) looks like a favourable seed.** Our seed-averaged gain is +5.7 pp (range +4.1 to +8.9). On Wisconsin and Cornell our gains match or exceed the paper's (+14.1 vs +14.1, +6.1 vs +1.6).
+4. **Split noise dominates seed noise.** Std across splits is 3.9–5.9 pp; std across seeds is 0.4–1.9 pp. The seed noise is not systematically larger for NBA-GCN: it is larger on Texas (1.91 vs 0.43), similar on Wisconsin (0.99 vs 1.10) and smaller on Cornell (0.67 vs 1.87).
+5. **All 6 paper values are within our seed range or at most 1.4 pp outside it.** That gap is far below one split std. Every Table 3 GCN / NBA-GCN cell on WebKB is reproduced.
 
 ---
 
@@ -24,16 +22,14 @@
 - Model: GCN, 3 layers, authors' reference settings (hidden 512, lr 3e-5, dropout 0.2, LayerNorm, 100 steps on WebKB), 10 fixed geom-gcn splits.
 - `--seed` sets `torch.manual_seed` once at the start of `main.py`. It changes only the initial weights and dropout; the splits are identical for every seed.
 - Seed 0 equals the original Table 3 runs (`main.py` default), so those runs are reused.
-- CPU, Docker image `nba-gnn-cuda:local`, branch `exp/sascha/seed-study`.
+- CPU, Docker image `nba-gnn-cuda:local`, branch `exp/sascha/seed-study`. About 1–4 min per configuration.
 
 Commands:
 
 ```powershell
 python scripts/sweep_node_classification.py --owner alexa --docker --datasets texas wisconsin cornell --models GCN --layers 3 --seeds 0 1 2 3 4
-python scripts/seed_study.py --owner alexa --out my_results/seed_study_tables.md
+python scripts/seed_study.py --owner alexa
 ```
-
-The sweep skips finished runs, so the same command resumes it.
 
 ---
 
@@ -44,9 +40,9 @@ The sweep skips finished runs, so the same command resumes it.
 | Texas | GCN | 62.16 | 61.89 | 62.97 | 62.43 | 62.70 | 61.62 |
 | Texas | NBA-GCN | 66.49 | 67.57 | 67.03 | **71.35** | 68.38 | 71.08 |
 | Wisconsin | GCN | 59.22 | 58.63 | 60.59 | 61.37 | 60.39 | 60.59 |
-| Wisconsin | NBA-GCN | 73.33 | 75.29 | – | – | – | 74.71 |
-| Cornell | GCN | 57.30 | – | – | – | – | 59.46 |
-| Cornell | NBA-GCN | 63.24 | – | – | – | – | 61.08 |
+| Wisconsin | NBA-GCN | 73.33 | 75.29 | 73.53 | 73.33 | 75.10 | 74.71 |
+| Cornell | GCN | 57.30 | 55.68 | 55.41 | 60.00 | 56.22 | 59.46 |
+| Cornell | NBA-GCN | 63.24 | 62.43 | 64.05 | 62.97 | 62.43 | 61.08 |
 
 For comparison, Viktoria's GPU run of Texas NBA-GCN gave 69.19 %, also inside our seed range.
 
@@ -54,41 +50,40 @@ For comparison, Viktoria's GPU run of Texas NBA-GCN gave 69.19 %, also inside ou
 
 *Seed SD* = std of the five seed means. *Split SD* = std over the 10 splits (the paper's ±), averaged over seeds. *Paper inside range* = the paper's mean lies between our lowest and highest seed mean.
 
-| Dataset | Model | Seeds | Mean (all) | Range of seed means | Seed SD | Split SD | Paper | Paper inside range |
-|---|---|---|---|---|---|---|---|---|
-| Texas | GCN | 5 | 62.43 | 61.89 – 62.97 | 0.43 | 4.74 | 61.62 ± 6.34 | no (0.27 pp below; well within split noise) |
-| Texas | NBA-GCN | 5 | 68.16 | 66.49 – 71.35 | 1.91 | 5.94 | 71.08 ± 7.96 | **yes** |
-| Wisconsin | GCN | 5 | 60.04 | 58.63 – 61.37 | 1.10 | 3.89 | 60.59 ± 4.38 | yes |
-| Wisconsin | NBA-GCN | 2 | 74.31 | 73.33 – 75.29 | 1.39 | 4.31 | 74.71 ± 3.86 | yes |
-| Cornell | GCN | 1 | 57.30 | – | – | 5.90 | 59.46 ± 6.62 | – |
-| Cornell | NBA-GCN | 1 | 63.24 | – | – | 5.95 | 61.08 ± 6.14 | – |
+| Dataset | Model | Mean (5 seeds) | Range of seed means | Seed SD | Split SD | Paper | Paper inside range |
+|---|---|---|---|---|---|---|---|
+| Texas | GCN | 62.43 | 61.89 – 62.97 | 0.43 | 4.74 | 61.62 ± 6.34 | no, 0.27 pp below |
+| Texas | NBA-GCN | 68.16 | 66.49 – 71.35 | 1.91 | 5.94 | 71.08 ± 7.96 | **yes** |
+| Wisconsin | GCN | 60.04 | 58.63 – 61.37 | 1.10 | 3.89 | 60.59 ± 4.38 | yes |
+| Wisconsin | NBA-GCN | 74.12 | 73.33 – 75.29 | 0.99 | 4.78 | 74.71 ± 3.86 | yes |
+| Cornell | GCN | 56.92 | 55.41 – 60.00 | 1.87 | 5.31 | 59.46 ± 6.62 | yes |
+| Cornell | NBA-GCN | 63.03 | 62.43 – 64.05 | 0.67 | 5.20 | 61.08 ± 6.14 | no, 1.35 pp below (we do better) |
+
+The two "no" cells miss our range by 0.27 and 1.35 pp. Both are tiny compared with the split std (≈ 5 pp), and on Cornell NBA-GCN we score *higher* than the paper.
 
 ## NBA gain (NBA-GCN minus GCN, seeds matched)
 
-*Split W/L* = splits where NBA wins / loses after averaging over seeds. Paired tests over the 10 splits (seed-averaged). *Seed t p* = one-sample t-test of the per-seed gains against 0.
+*Split W/L* = splits where NBA wins / loses after averaging over seeds. Paired tests over the 10 splits (seed-averaged). *Seed t p* = one-sample t-test of the 5 per-seed gains against 0.
 
-| Dataset | Seeds | Mean gain (pp) | Gain range over seeds | Seeds with gain > 0 | Split W/L | Paired t p | Wilcoxon p | Seed t p |
+| Dataset | Mean gain (pp) | Gain range over seeds | Seeds with gain > 0 | Split W/L | Paired t p | Wilcoxon p | Seed t p | Paper gain |
 |---|---|---|---|---|---|---|---|---|
-| Texas | 5 | **+5.73** | +4.05 – +8.92 | 5/5 | 10/0 | 0.001 | 0.002 | 0.003 |
-| Wisconsin | 2 | +15.39 | +14.12 – +16.67 | 2/2 | 10/0 | < 0.001 | 0.002 | 0.053 (only 2 seeds) |
-| Cornell | 1 | +5.95 | – | 1/1 | 9/1 | 0.026 | 0.039 | – |
+| Texas | **+5.73** | +4.05 – +8.92 | 5/5 | 10/0 | 0.001 | 0.002 | 0.003 | +9.46 |
+| Wisconsin | **+14.08** | +11.96 – +16.67 | 5/5 | 10/0 | < 0.001 | 0.002 | < 0.001 | +14.12 |
+| Cornell | **+6.11** | +2.97 – +8.65 | 5/5 | 10/0 | < 0.001 | 0.002 | 0.003 | +1.62 |
 
-The paper's Texas gain is +9.46 pp (71.08 − 61.62). Our seed-averaged gain of +5.73 pp is smaller, but its range (+4.1 to +8.9) almost reaches it. The paper's single run looks like a favourable seed for NBA-GCN.
+The Wilcoxon p = 0.002 is the smallest value possible with 10 pairs, so every split favours NBA.
 
 ---
 
 ## Interpretation for the report
 
-- **Reproducibility verdict for Texas changes** from "not reproduced" to "reproduced; the paper's value is at the favourable end of the seed range".
-- **A single seed is not enough for NBA-GCN on small graphs.** Its result moves by up to 4.9 pp between seeds on Texas. A likely reason is that NBA trains for only 100 steps on a much larger graph (one node per directed edge), so the starting point matters more. This is a hypothesis we have not tested.
-- **The paper's claim still holds:** NBA-GCN beats GCN for every seed tested, by much more than the seed noise.
-- **Recommendation for future work:** report results over several seeds as well as several splits, as recommended in reproducibility guidelines.
+- **Reproducibility verdict:** all six WebKB GCN / NBA-GCN cells of Table 3 are reproduced once seed noise is taken into account. The only apparent failure (Texas NBA-GCN with seed 0) is explained by an unlucky seed.
+- **The paper's central claim is confirmed and strengthened.** On heterophilic WebKB graphs, NBA-GCN beats GCN for every seed and every split. On Cornell, where the paper's own gain is small (+1.6 pp), we measure a clearer gain (+6.1 pp).
+- **Effect sizes from a single seed are unreliable.** Per-seed gains vary by up to 5 pp (Texas +4.1 to +8.9, Cornell +3.0 to +8.7). The paper's single-seed gains are therefore uncertain by a similar amount, which its ± (split std only) does not show.
+- **Recommendation:** report results over several seeds as well as several splits, as recommended in reproducibility guidelines.
 
-## To finish
+### Caveats
 
-Resume the sweep for the 10 missing runs (Wisconsin NBA-GCN seeds 2–4, Cornell seeds 1–4, about 40 min on CPU), then regenerate the tables:
-
-```powershell
-python scripts/sweep_node_classification.py --owner alexa --docker --datasets wisconsin cornell --models GCN --layers 3 --seeds 0 1 2 3 4
-python scripts/seed_study.py --owner alexa
-```
+- 5 seeds is a small sample for estimating the seed std; treat the seed SD values as rough.
+- Only GCN with 3 layers was tested; SAGE and GAT may behave differently.
+- Seed 0 here (CPU, torch 2.8) is not the same random stream as the authors' unrecorded seed on GPU, so "seed 0" is not "the paper's seed".
