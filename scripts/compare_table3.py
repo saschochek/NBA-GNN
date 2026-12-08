@@ -44,6 +44,7 @@ def load_our_runs(owner):
         resources = run_dir / "resources.json"
         metrics["resources"] = json.loads(resources.read_text()) if resources.exists() else None
         metrics["mtime"] = metrics_files[0].stat().st_mtime
+        metrics["run_dir"] = run_dir.name
         if key not in found or metrics["mtime"] > found[key]["mtime"]:
             found[key] = metrics
     return found
@@ -128,6 +129,24 @@ def main():
                 )
     lines.append("")
     lines.append(f"{n_done}/36 cells have runs; {n_within} of them are within one paper std.")
+
+    lines += [
+        "",
+        "## All finished runs",
+        "",
+        "| Dataset | Model | Variant | L | Val (%) | Test (%) | Wall time | Peak RAM | GPU | Run folder |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for (dataset, model, variant, layers), m in sorted(ours.items()):
+        res = m["resources"] or {}
+        wall = f"{res['wall_time_s'] / 60:.1f} min" if res.get("wall_time_s") else "?"
+        ram = f"{res['peak_rss_mb'] / 1024:.1f} GB" if res.get("peak_rss_mb") else "?"
+        gpu = res.get("gpu") or ("CPU" if res else "?")
+        lines.append(
+            f"| {dataset} | {model} | {variant} | {layers} | "
+            f"{pct(m['val accuracy mean'], m['val accuracy std'])} | "
+            f"{pct(m['test accuracy mean'], m['test accuracy std'])} | {wall} | {ram} | {gpu} | `{m['run_dir']}` |"
+        )
     text = "\n".join(lines)
     print(text)
     if args.out:
