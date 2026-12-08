@@ -150,7 +150,7 @@ The script saves only if all strict checks pass. Both processed files exist (`lr
 | 1 | The node-classification "non-backtracking" graph links each edge to **every** edge leaving its end node, including the reverse edge, so U-turns are not removed. Self-loops are also added before the conversion. | `node_classification/utils/datasets.py` lines 61, 205–209 | From reading the code; **not yet confirmed by a run** (planned: 3-node toy test) | Possibly large: the "NBA" gains on Cora/Texas might not come from non-backtracking |
 | 2 | Different step budgets: 2000 (GCN) vs 100 (NBA) | saved `args.yaml` | Checked | Harmless: best validation steps are early for both |
 | 3 | Data split is geom-gcn 60/20/20 (10 fixed splits), not the split the paper cites | `datasets.py` line 38 | Checked | Affects comparability with other papers, not internal comparisons |
-| 4 | Edge-to-node readout averages **outgoing** edges only (the paper's Eq. 4 uses incoming) | `node_classification/model/model.py` lines 71–75 | From reading the code | Probably small; worth an ablation |
+| 4 | Edge-to-node readout averages **outgoing** edges only (the paper's Eq. 4 uses incoming) | `node_classification/model/model.py` lines 71–75 | **Tested (`readout_study.md`)** | **Large:** with the paper's readout, NBA-GCN loses its whole gain over GCN on Texas / Wisconsin / Cornell (−7 to −15 pp vs the released readout, every split and seed) |
 | 5 | Released Peptides `_lg_bb` loaders never build the line graph; `graph2LineGraph` is never called | `lrgb/graphgps/loader/dataset/peptides_*_lg_bb.py` | Checked; restored with `build_peptides.py` | Released best configs cannot run as described |
 | 5b | `graph2LineGraph` pairs each edge with **itself** instead of its reverse in two-atom fragments (e.g. a detached `CO`) | `graph2linegraph.py` lines 25–29 | Checked by the build | Negligible: 42 of about 7 M line-graph edges, 20 of 15,535 molecules, all in detached fragments |
 | — | Texas NBA-GCN: 66.49 % vs paper 71.08 % (paired p = 0.03) | Section 3 | Measured | Resolved by the seed study: seed 0 was the worst of 5 seeds (66.49–71.35 %), paper inside the range |
@@ -165,4 +165,4 @@ The LRGB line-graph code removes U-turns correctly (`graph2linegraph.py` lines 1
 2. **Texas seed study:** 5 seeds for GCN and NBA-GCN at L = 3, plus the missing NBA-GCN L = 5 run.
 3. Wisconsin and Cornell (GCN; minutes each on CPU), then GAT and SAGE where time allows.
 4. Peptides-func: a short CPU training run to check the pipeline end to end; full runs on a teammate's GPU.
-5. Optional ablation for finding 4: average incoming instead of outgoing edges in the readout.
+5. ~~Ablation for finding 4~~ done: see `readout_study.md`.

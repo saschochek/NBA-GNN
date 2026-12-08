@@ -44,10 +44,10 @@ Key sentence draft: *"The accuracy gains of NBA-GNN on heterophilic node classif
 
 | Claim | Paper | Tested by | Verdict |
 |---|---|---|---|
-| C1. NBA improves GCN / SAGE / GAT on node classification, especially on heterophilic graphs | Table 3 | S (WebKB grid, Cora), V (all 6 datasets) | **Reproduced**, robust over seeds (section 5.1, 6.1) |
+| C1. NBA improves GCN / SAGE / GAT on node classification, especially on heterophilic graphs | Table 3 | S (WebKB grid, Cora), V (all 6 datasets) | **Reproduced with the released code**, robust over seeds (5.1, 6.1). **But** with the readout the paper describes (Eq. 4) the WebKB gains vanish (6.5) |
 | C2. NBA reaches strong results on long-range benchmarks (LRGB) | Table 2 | V (Peptides-func, 3 backbones × ±LapPE) | **Partly**: Peptides-func done; Peptides-struct and PascalVOC-SP not run (compute) |
 | C3. Non-backtracking reduces over-squashing (higher sensitivity to distant nodes) | Prop. 3, Fig. | M (Exp 2, Jacobian sensitivity) | **TODO: Mykola's numbers** |
-| C4. The gain comes from removing U-turns | implicit throughout | M (Exp 1, strict vs released), V (depth, leaf reversals) | **Questioned**: released node-classification code keeps U-turns (finding 1) |
+| C4. The gain comes from removing U-turns | implicit throughout | M (Exp 1, strict vs released), V (depth, leaf reversals) | **Questioned**: released node-classification code keeps U-turns (finding 1), and the gains depend on an undocumented readout (finding 4, section 6.5) |
 | C5. Begrudging backtracking at leaves helps | Sec. 3 | V (leaf reversals) | **No measurable effect** (−1.4 to +0.5 pp, within noise) |
 | Theory on SBMs (Props. 4–5) | Sec. 4 | — | **Not tested** (theoretical; say so) |
 
@@ -102,10 +102,13 @@ Key sentence draft: *"The accuracy gains of NBA-GNN on heterophilic node classif
 - **TODO (Mykola): curve + one-sentence result.** This tests Prop. 3 directly.
 - **Figure 4:** sensitivity vs distance.
 
-### 6.5 Readout ablation (S, running Dec 8)
+### 6.5 Readout ablation (S), source `my_results/readout_study.md`
 
-- Finding 4: the paper's Eq. 4 aggregates **incoming** edges, the code **outgoing** ones. NBA-GCN on WebKB, readout out / in / both, 3 seeds.
-- **TODO (Sascha):** one small table or one sentence.
+- Finding 4: the paper's Eq. 4 aggregates **incoming** edges, the code **outgoing** ones. NBA-GCN on WebKB, readout out / in / both, seeds 0–2.
+- **Result:** with the paper's readout, the NBA gain over GCN disappears. It goes from +4.7 / +14.6 / +7.1 pp (released) to −2.6 / −0.9 / −7.4 pp on Texas / Wisconsin / Cornell. `in` is worse than `out` on every split and seed (−7 to −15 pp, p < 0.001).
+- Explanation: the outgoing edges of i already aggregated everything flowing into i, so the code's readout adds one node-centred aggregation round. That suits heterophilic graphs.
+- Caveat: settings tuned for `out`; `in` was not re-tuned.
+- **Small table** (NBA − GCN per readout × dataset) and possibly a slide. This is one of the report's strongest results; consider moving it up next to 6.2.
 
 ## 7. Discussion: easy, hard, and what we found in the code (≈ 0.75 page)
 
@@ -124,7 +127,7 @@ Key sentence draft: *"The accuracy gains of NBA-GNN on heterophilic node classif
 | 1 | Node-classification "non-backtracking" graph keeps U-turns (and self-loops) | Central: the reported gains may not come from non-backtracking → section 6.2 |
 | 2 | Different step budgets (2000 vs 100) | Harmless: best validation steps are early for both |
 | 3 | Data split is geom-gcn 60/20/20, not the split cited | Comparability with other papers |
-| 4 | Readout averages outgoing, paper's Eq. 4 incoming | → section 6.5 |
+| 4 | Readout averages outgoing, paper's Eq. 4 incoming | **Central**: with Eq. 4 the WebKB gains vanish → section 6.5 |
 | 5 | Released Peptides `_lg_bb` loaders never build the line graph | Best LRGB configs cannot run as released; we restored it |
 | 5b | `graph2LineGraph` gives two-atom fragments self-loops instead of U-turns | Negligible (20 / 15,535 molecules) |
 | — | Paper's ± is split std from one seed | Effect sizes uncertain by up to 5 pp (section 6.1) |
@@ -150,7 +153,7 @@ Conclusion in 3 sentences: claim C1 reproduced and robust; the mechanism (C4) is
 |---|---|---|
 | Exp 1 and Exp 2 results committed, with a short summary | Mykola | 3, 6.2, 6.4 |
 | Paper's Table 2 values next to our Peptides-func numbers | Viktoria | 5.2 |
-| Readout ablation table | Sascha (running) | 6.5 |
+| ~~Readout ablation table~~ done (`readout_study.md`) | Sascha | 6.5 |
 | Figures 1–4 | split up | 2, 6 |
 | Merge all branches into `main` + README per experiment | all | code submission |
 | Check: does a report draft already exist (Overleaf)? | all | everything |
