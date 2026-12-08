@@ -36,6 +36,8 @@ def load_runs(owner, model, layers):
             continue
         if flag_value(command, "--model") != model or flag_value(command, "--num_layers") != str(layers):
             continue
+        if flag_value(command, "--readout") not in (None, "out"):
+            continue  # readout ablation runs
         metrics_files = list(run_json.parent.glob("outputs/*/*/metrics.yaml"))
         if not metrics_files:
             continue

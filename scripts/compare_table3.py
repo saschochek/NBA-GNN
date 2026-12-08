@@ -37,6 +37,8 @@ def load_our_runs(owner):
             continue  # smoke test
         if flag_value(command, "--seed") not in (None, "0"):
             continue  # seed study (scripts/seed_study.py); Table 3 uses seed 0
+        if flag_value(command, "--readout") not in (None, "out"):
+            continue  # readout ablation; Table 3 uses the released readout
         metrics_files = list(run_dir.glob("outputs/*/*/metrics.yaml"))
         if not metrics_files:
             continue  # unfinished or failed

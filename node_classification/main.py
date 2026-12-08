@@ -19,6 +19,9 @@ def get_args():
     # model architecture
     parser.add_argument('--model', type=str, default='GCN', choices=['GCN', 'SAGE', 'GAT', 'gated_GCN'])
     parser.add_argument('--nbtm', action='store_true', help='Apply non-backtracking architecture')
+    parser.add_argument('--readout', type=str, default='out', choices=['out', 'in', 'both'],
+                        help='nbtm edge-to-node readout: average over outgoing edges (released code), '
+                             'incoming edges (paper Eq. 4), or both.')
     parser.add_argument('--PE', action='store_true', help='Apply Laplacian positional encoding')
     parser.add_argument('--PE_k', type=int, default=5)
     parser.add_argument('--num_layers', type=int, default=5)
@@ -98,6 +101,7 @@ def main():
                       nbtm=args.nbtm, 
                       PE=args.PE, 
                       PE_k=args.PE_k)
+    dataset.readout = args.readout
 
     logger = Logger(args, metric=dataset.metric, num_data_splits=dataset.num_data_splits)
 

@@ -26,10 +26,11 @@ def reference_steps(dataset, variant):
     return 100  # texas, wisconsin, cornell
 
 
-def run_name(dataset, model, variant, num_layers, profile, seed=0):
-    """Seed 0 (main.py's default) keeps the old name, so earlier runs still count."""
+def run_name(dataset, model, variant, num_layers, profile, seed=0, readout="out"):
+    """Defaults (seed 0, readout out) keep the old name, so earlier runs still count."""
     prefix = "nbtm_" if variant == "nbtm" else ""
     suffix = f"-s{seed}" if seed != 0 else ""
+    suffix += f"-r{readout}" if readout != "out" else ""
     return f"{dataset}-{prefix}{model}_l{num_layers}-{profile}{suffix}"
 
 
@@ -39,7 +40,8 @@ def build_training_args(args):
         num_steps = reference_steps(args.dataset, args.variant)
     else:
         hidden_dim, num_runs, num_steps = 32, 1, 2
-    name = run_name(args.dataset, args.model, args.variant, args.num_layers, args.profile, args.seed)
+    name = run_name(args.dataset, args.model, args.variant, args.num_layers, args.profile,
+                    args.seed, args.readout)
     training_args = [
         "--dataset", args.dataset, "--model", args.model, "--device", args.device,
         "--num_layers", str(args.num_layers), "--hidden_dim", str(hidden_dim),
@@ -48,6 +50,8 @@ def build_training_args(args):
     ]
     if args.variant == "nbtm":
         training_args.append("--nbtm")
+        if args.readout != "out":
+            training_args += ["--readout", args.readout]
     return name, training_args
 
 
@@ -61,6 +65,8 @@ def main():
     parser.add_argument("--num_layers", type=int, choices=[3, 4, 5], default=3)
     parser.add_argument("--seed", type=int, default=0,
                         help="Random seed for weight initialisation (splits stay fixed).")
+    parser.add_argument("--readout", choices=["out", "in", "both"], default="out",
+                        help="nbtm only: edge-to-node readout (out = released code, in = paper Eq. 4).")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--docker", action="store_true")
     parser.add_argument("--profile", choices=["smoke", "reference"], default="smoke")

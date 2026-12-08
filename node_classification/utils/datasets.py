@@ -60,7 +60,8 @@ class Dataset:
         # if add_self_loops:
         graph = dgl.add_self_loop(graph)
 
-        self.node_edges = graph.edges()[0].to(device) 
+        self.node_edges = graph.edges()[0].to(device)
+        self.node_edges_in = graph.edges()[1].to(device)  # end node of each edge, for --readout in/both
 
         if nbtm: 
             print(f'preparing for non-backtraking GNN.. ')

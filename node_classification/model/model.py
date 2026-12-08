@@ -68,9 +68,20 @@ class Model(nn.Module):
         x = self.output_normalization(x)
         x = self.output_linear(x)
 
-        if nbtm: 
+        readout = getattr(dataset, 'readout', 'out')
+        if nbtm and readout == 'out':  # released code: mean over edges leaving each node
             x =x.unsqueeze(0)
             index = node_edges.to(dtype=torch.int64)
             x = scatter(x, index, dim = 1, reduce="mean")
             x = x.squeeze(0)
+        elif nbtm:
+            num_nodes = int(node_edges.max()) + 1
+            x_in = scatter(x, dataset.node_edges_in.to(dtype=torch.int64), dim=0,
+                           dim_size=num_nodes, reduce="mean")  # paper Eq. 4: edges arriving at each node
+            if readout == 'in':
+                x = x_in
+            else:
+                x_out = scatter(x, node_edges.to(dtype=torch.int64), dim=0,
+                                dim_size=num_nodes, reduce="mean")
+                x = (x_in + x_out) / 2
         return x
