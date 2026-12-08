@@ -30,7 +30,7 @@ def main():
     parser.add_argument("--variants", nargs="+", choices=VARIANTS, default=VARIANTS)
     parser.add_argument("--layers", nargs="+", type=int, choices=[3, 4, 5], default=[3, 4, 5])
     parser.add_argument("--seeds", nargs="+", type=int, default=[0])
-    parser.add_argument("--readouts", nargs="+", choices=["out", "in", "both"], default=["out"],
+    parser.add_argument("--readouts", nargs="+", choices=["out", "in", "both", "eq4"], default=["out"],
                         help="nbtm only; base runs always use out.")
     parser.add_argument("--profile", choices=["smoke", "reference"], default="reference")
     parser.add_argument("--device", default="cpu")

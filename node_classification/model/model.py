@@ -66,9 +66,18 @@ class Model(nn.Module):
             x = residual_module(graph, x)
 
         x = self.output_normalization(x)
+        readout = getattr(dataset, 'readout', 'out')
+        if nbtm and readout == 'eq4':
+            # Paper Eq. 4: pool incoming (j->i) and outgoing (i->j) edges separately, with
+            # different weights per direction (output_linear_in is added in main.py), then sum.
+            num_nodes = int(node_edges.max()) + 1
+            x_out = scatter(self.output_linear(x), node_edges.to(dtype=torch.int64), dim=0,
+                            dim_size=num_nodes, reduce="mean")
+            x_in = scatter(self.output_linear_in(x), dataset.node_edges_in.to(dtype=torch.int64), dim=0,
+                           dim_size=num_nodes, reduce="mean")
+            return x_out + x_in
         x = self.output_linear(x)
 
-        readout = getattr(dataset, 'readout', 'out')
         if nbtm and readout == 'out':  # released code: mean over edges leaving each node
             x =x.unsqueeze(0)
             index = node_edges.to(dtype=torch.int64)

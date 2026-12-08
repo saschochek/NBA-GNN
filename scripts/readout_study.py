@@ -1,8 +1,8 @@
 """Readout ablation: does it matter which edges a node averages at the end of NBA?
 
-Goal: the paper's Eq. 4 builds each node's output from its incoming edges
-(j -> i); the released code uses outgoing edges (i -> j). This script compares
-NBA-GCN with readout out (released), in (paper) and both, with seeds matched,
+Goal: the paper's Eq. 4 builds each node's output from incoming AND outgoing
+edges with separate weights; the released code uses outgoing edges only. Compares
+NBA-GCN with readout out (released), in, both (plain average) and eq4, seeds matched,
 and puts plain GCN next to them.
 
 Reads runs/<owner>/*/run.json (reference profile, 10 splits).
@@ -19,7 +19,7 @@ from scipy import stats
 
 REPO = Path(__file__).resolve().parents[1]
 DATASETS = ["texas", "wisconsin", "cornell", "cora", "citeseer", "pubmed"]
-READOUTS = ["out", "in", "both"]
+READOUTS = ["out", "in", "both", "eq4"]
 
 
 def flag_value(command, flag):
@@ -63,12 +63,13 @@ def main():
                 "|---|---|" + "---|" * (len(args.seeds) + 1)]
     tests = ["| Dataset | Comparison | Mean diff (pp) | Seeds better | Split W/L | Paired t p | Wilcoxon p |",
              "|---|---|---|---|---|---|---|"]
-    labels = {"gcn": "GCN (no NBA)", "out": "NBA-GCN, out (released)",
-              "in": "NBA-GCN, in (paper Eq. 4)", "both": "NBA-GCN, both"}
+    labels = {"gcn": "GCN (no NBA)", "out": "NBA-GCN, out (released code)",
+              "in": "NBA-GCN, in (incoming only)", "both": "NBA-GCN, both (plain average)",
+              "eq4": "NBA-GCN, eq4 (paper Eq. 4)"}
     for dataset in DATASETS:
         complete = {kind: all((dataset, kind, s) in runs for s in args.seeds)
                     for kind in ["gcn", *READOUTS]}
-        if not complete["out"] or not (complete["in"] or complete["both"]):
+        if not complete["out"] or not any(complete[r] for r in READOUTS[1:]):
             continue
         for kind in ["gcn", *READOUTS]:
             if complete[kind]:
@@ -78,7 +79,7 @@ def main():
         # Split-wise, averaged over seeds: 10 paired values per comparison.
         split_mean = {kind: np.mean([runs[(dataset, kind, s)] for s in args.seeds], axis=0)
                       for kind in complete if complete[kind]}
-        pairs = [(a, "out") for a in ("in", "both")] + [(a, "gcn") for a in ("in", "both", "out")]
+        pairs = [(a, "out") for a in ("in", "both", "eq4")] + [(a, "gcn") for a in ("in", "both", "eq4", "out")]
         for a, b in pairs:
             if a not in split_mean or b not in split_mean:
                 continue

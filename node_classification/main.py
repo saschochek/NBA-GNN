@@ -19,9 +19,10 @@ def get_args():
     # model architecture
     parser.add_argument('--model', type=str, default='GCN', choices=['GCN', 'SAGE', 'GAT', 'gated_GCN'])
     parser.add_argument('--nbtm', action='store_true', help='Apply non-backtracking architecture')
-    parser.add_argument('--readout', type=str, default='out', choices=['out', 'in', 'both'],
-                        help='nbtm edge-to-node readout: average over outgoing edges (released code), '
-                             'incoming edges (paper Eq. 4), or both.')
+    parser.add_argument('--readout', type=str, default='out', choices=['out', 'in', 'both', 'eq4'],
+                        help='nbtm edge-to-node readout: mean over outgoing edges (released code), incoming '
+                             'edges, the plain average of both, or eq4 = both directions with separate '
+                             'output weights (paper Eq. 4).')
     parser.add_argument('--PE', action='store_true', help='Apply Laplacian positional encoding')
     parser.add_argument('--PE_k', type=int, default=5)
     parser.add_argument('--num_layers', type=int, default=5)
@@ -116,6 +117,10 @@ def main():
                       normalization=args.normalization,
                       dropout=args.dropout, 
                       n_steps=args.gated_n_steps)
+        if args.nbtm and args.readout == 'eq4':
+            # Separate weights for incoming edges (paper Eq. 4); created last so the other
+            # parameters get the same random initialisation as in the other readouts.
+            model.output_linear_in = torch.nn.Linear(args.hidden_dim, dataset.num_targets)
 
         model.to(args.device)
 

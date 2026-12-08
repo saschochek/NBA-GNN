@@ -65,8 +65,8 @@ def main():
     parser.add_argument("--num_layers", type=int, choices=[3, 4, 5], default=3)
     parser.add_argument("--seed", type=int, default=0,
                         help="Random seed for weight initialisation (splits stay fixed).")
-    parser.add_argument("--readout", choices=["out", "in", "both"], default="out",
-                        help="nbtm only: edge-to-node readout (out = released code, in = paper Eq. 4).")
+    parser.add_argument("--readout", choices=["out", "in", "both", "eq4"], default="out",
+                        help="nbtm only: edge-to-node readout (out = released code, eq4 = paper Eq. 4).")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--docker", action="store_true")
     parser.add_argument("--profile", choices=["smoke", "reference"], default="smoke")
