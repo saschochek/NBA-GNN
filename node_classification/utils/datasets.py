@@ -5,7 +5,7 @@ from torch.nn import functional as F
 import dgl
 from dgl import ops
 from sklearn.metrics import roc_auc_score
-from torch_geometric.datasets import Planetoid, WikipediaNetwork, Actor, WebKB
+from torch_geometric.datasets import Planetoid, WikipediaNetwork, Actor, WebKB, HeterophilousGraphDataset
 import torch_geometric.transforms as T
 from tqdm import tqdm
 import pickle
@@ -32,6 +32,8 @@ class Dataset:
                 dataset =[]
                 dataset_ = Actor(path, transform=transform)
                 dataset.append(dataset_.data)
+            elif name == 'roman-empire':  # Platonov et al. (2023); 10 fixed splits, not in the paper
+                dataset = HeterophilousGraphDataset(path, name, transform=transform)
             print(f'PE with k = {PE_k}')
         else: 
             if name in ['cora','citeseer','pubmed']:
@@ -44,6 +46,8 @@ class Dataset:
                 dataset =[]
                 dataset_ = Actor(path)
                 dataset.append(dataset_.data)
+            elif name == 'roman-empire':  # Platonov et al. (2023); 10 fixed splits, not in the paper
+                dataset = HeterophilousGraphDataset(path, name)
 
         node_features = dataset[0].x
         labels = dataset[0].y

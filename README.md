@@ -82,6 +82,24 @@ python scripts/sensitivity/check_linegraphs.py    # BA vs NBA transitions: only 
 
 Results go to `lrgb/results/sensitivity_exp{A,B,C}/`.
 
+## Experiment 3: does NBA generalize to a new dataset?
+
+The three Experiment 1 models on **Roman-empire** ([Platonov et al., ICLR 2023](https://arxiv.org/abs/2302.11640)), a sparse, strongly heterophilous word graph not used in the paper. The loader is `--dataset roman-empire` (PyG `HeterophilousGraphDataset`, 10 fixed splits).
+
+**Run** (from the repo root; in zsh write `${=R}` instead of `$R`):
+
+```bash
+export TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1
+R="--dataset roman-empire --model GCN --num_layers 3 --hidden_dim 512 --lr 3e-5 --dropout 0.2 --num_steps 500 --num_runs 10 --seed 0 --device cpu"
+python node_classification/main.py $R --name exp1-roman-gcn-500
+python node_classification/main.py $R --nbtm --name exp1-roman-released-500
+python node_classification/main.py $R --nbtm --edge_mode strict --gcn_norm paper --name exp1-roman-strict-papernorm-500
+
+python scripts/exp3_roman_summary.py    # accuracy table + paired tests
+```
+
+Results go to `results2/roman-empire/<name>_01/`.
+
 
 ## Team workflow
 

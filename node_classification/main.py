@@ -15,7 +15,7 @@ def get_args():
 
     parser.add_argument('--name', type=str, default=None, help='Experiment name. If None, model name is used.')
     parser.add_argument('--save_dir', type=str, default='results2', help='Base directory for saving information.')
-    parser.add_argument('--dataset', type=str, default='cora', choices=['cora', 'citeseer', 'pubmed', 'texas', 'wisconsin', 'cornell'])
+    parser.add_argument('--dataset', type=str, default='cora', choices=['cora', 'citeseer', 'pubmed', 'texas', 'wisconsin', 'cornell', 'roman-empire'])
 
     # model architecture
     parser.add_argument('--model', type=str, default='GCN', choices=['GCN', 'SAGE', 'GAT', 'gated_GCN'])
