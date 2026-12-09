@@ -26,7 +26,7 @@ plus a sensitivity (Jacobian) analysis of over-squashing.
 
 **Results.**
 - **C1 reproduces with the released code.** Plain-GNN baselines match the paper, several of them to two decimals on GPU. NBA-GCN beats GCN on all three heterophilic datasets for every seed and split we tried.
-- **The mechanism behind C1 does not hold up.** The released node-classification code keeps the U-turns that NBA is meant to remove. It also reads node outputs only from *outgoing* edges, while the paper's Eq. 4 combines incoming and outgoing edges. Replacing this readout removes most or all of the heterophily gain, so C4 is not supported by the released node-classification code.
+- **The mechanism behind C1 is only partly supported.** The released node-classification code keeps the U-turns that NBA is meant to remove. It also reads node outputs only from *outgoing* edges, while the paper's Eq. 4 combines incoming and outgoing edges. With our implementation of Eq. 4, NBA-GCN still beats GCN on Wisconsin (+10.8 pp) and Cornell (+3.6 pp), but every gain shrinks by 3.5–4 pp, and on Texas it disappears. C4 is therefore not supported by the released node-classification code.
 - **C2 reproduces for Peptides-func with GCN.** GIN reproduces 3–4 pp lower. Peptides-struct and PascalVOC-SP were not run.
 - C3: **[TODO Mykola]**.
 - **C5 shows no measurable effect** in node classification.
@@ -177,7 +177,7 @@ Each reported number is the mean of 10 runs drawn from **one** global seed. We r
 
 **[TODO Mykola]:** Cora and Wisconsin accuracy for GCN, released NBA and strict NBA (10 splits, seed 0), with paired tests, plus one sentence on whether strict ≈ released.
 
-### 6.3 The readout decides the gain (finding 4)
+### 6.3 Part of the gain comes from the readout (finding 4)
 
 The released code forms node *i*'s output by **averaging the outgoing edges i→j only** (`model.py`). The paper's Eq. 4 combines incoming and outgoing edges with separate weights. We added four readouts:
 - `out`: the released code;
@@ -187,20 +187,21 @@ The released code forms node *i*'s output by **averaging the outgoing edges i→
 
 We compared them on WebKB with seeds 0–2, using the authors' settings.
 
-**Table D.** NBA-GCN minus GCN (pp), seeds matched. **[eq4 row: filled after runs finish]**
+**Table D.** NBA-GCN minus GCN (pp), seeds matched; n.s. = not significant (paired t-test over splits).
 
 | Readout | Texas | Wisconsin | Cornell |
 |---|---|---|---|
 | `out` (released) | **+4.7** | **+14.6** | **+7.1** |
-| `in` | −2.6 | −0.9 | −7.4 |
-| `both` | −0.5 | +5.3 | 0.0 |
-| `eq4` (paper) | [TODO] | [TODO] | [TODO] |
+| `eq4` (paper) | +0.6 (n.s.) | **+10.8** | **+3.6** |
+| `in` | −2.6 | −0.9 (n.s.) | −7.4 |
+| `both` | −0.5 (n.s.) | +5.3 | 0.0 (n.s.) |
 
-`in` and `both` are worse than `out` on **every split and every seed** of all three datasets (−5 to −15 pp, p < 0.001).
+- `eq4` is below `out` on all three datasets (−4.1, −3.8, −3.5 pp; every seed; p ≤ 0.01). It still beats GCN significantly on Wisconsin (10/10 splits, p < 0.001) and Cornell (9/10, p = 0.009), but not on Texas (p = 0.51).
+- `in` and `both` are worse than `out` on **every split and every seed** of all three datasets (−5 to −15 pp, p < 0.001).
 
-**Why.** In the released code, edge i→j is updated from the edges arriving at *i*. So the outgoing edges of *i* already contain everything that flowed into *i*, plus *i*'s own features. The `out` readout therefore amounts to the paper's model **plus one more aggregation step centred on node *i***, which also includes the reverse edges because of finding 1. On heterophilic graphs, a node's own features are the most informative signal, which is exactly what this step emphasises.
+**Why.** In the released code, edge i→j is updated from the edges arriving at *i*. So the outgoing edges of *i* already contain everything that flowed into *i*, plus *i*'s own features. The `out` readout therefore adds **one more aggregation step centred on node *i***, which also includes the reverse edges because of finding 1. On heterophilic graphs, a node's own features are the most informative signal. Readouts lean on the outgoing side in the order `out` > `eq4` (learned weights) > `both` (fixed 50/50) > `in`, and accuracy follows the same order.
 
-**Caveat.** The settings were tuned by the authors for `out`; we did not re-tune the other readouts.
+**Caveat.** The settings were tuned by the authors for `out`; we did not re-tune the other readouts. Our σ in Eq. 4 is a sum of two linear maps; the paper does not specify it further.
 
 ### 6.4 Over-squashing sensitivity (Exp. 2)
 
@@ -226,9 +227,9 @@ No measurable effect.
 
 **Summary.** With the released code, NBA-GNN's headline node-classification results reproduce, and the heterophily gains survive seed noise. But the code that produces them is not the model the paper describes:
 - it keeps U-turns (finding 1);
-- it uses an outgoing-only readout that, with the authors' settings, accounts for most or all of the gain (finding 4).
+- it uses an outgoing-only readout that, with the authors' settings, adds 3.5–4 pp to every WebKB gain: about a quarter of the gain on Wisconsin, half on Cornell and all of it on Texas (finding 4).
 
-The paper's own control (Table 4, "the performance improvement truly comes from non-backtracking rather than updating edge features") is therefore not supported by the node-classification code. Our strict-vs-allowed depth experiment does show a benefit of removing U-turns in deep networks, and **[TODO Exp. 1 / Exp. 2]**. The mechanism may be real, but it is not what drives the Table 3 numbers at the depths used there.
+With the readout the paper describes, NBA-GCN still beats GCN on Wisconsin and Cornell, so the heterophily claim survives in a weaker form. The paper's own control (Table 4, "the performance improvement truly comes from non-backtracking rather than updating edge features") is however not supported by the node-classification code. Our strict-vs-allowed depth experiment does show a benefit of removing U-turns in deep networks, and **[TODO Exp. 1 / Exp. 2]**. The mechanism may be real, but it is not the only thing driving the Table 3 numbers at the depths used there.
 
 **Paper vs code: all findings.**
 
@@ -237,7 +238,7 @@ The paper's own control (Table 4, "the performance improvement truly comes from 
 | 1 | No U-turns (Eq. 3) | Node classification keeps U-turns and adds self-loops | Central (6.2) |
 | 2 | 1000 epochs on citation graphs | Saved args: 2000 steps (GCN) / 100 (NBA) on Cora | Harmless: best validation step is early (≤ 86) |
 | 3 | Yang et al. (2016) splits for citation graphs; "10 different seed runs" | 10 fixed geom-gcn 60/20/20 splits under one global seed | Comparability with other papers; ± is not seed variance (6.1) |
-| 4 | Eq. 4: incoming and outgoing edges, separate weights | Outgoing edges only | Central (6.3) |
+| 4 | Eq. 4: incoming and outgoing edges, separate weights | Outgoing edges only | Large: +3.5–4 pp of every WebKB gain (6.3) |
 | 5 | LRGB "best" configs on line graphs | `_lg_bb` loaders never build the line graph | Configs cannot run as released; restored |
 | 5b | Begrudging U-turn at leaves | Self-loop instead in two-atom fragments | Negligible |
 
