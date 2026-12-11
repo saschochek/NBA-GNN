@@ -1,17 +1,5 @@
 # Adding the seed study and readout ablation to the report
 
-**What this is:** ready-to-paste LaTeX that adds Alexandra's experiments to the current report PDF (7 pages). It covers the seed study, the readout ablation, the CPU reruns and the Peptides checks, and adds about 0.8–1 page, so we stay within 8.
-
-**Why it matters:** two open points in the report are answered by these results.
-- **Texas.** Section 5.1 lists the Texas edge-GCN results as "the two larger gaps". Over 5 seeds, our Texas NBA-GCN ranges from 66.49 to 71.35 %, so both the paper's 71.08 and the CUDA run's 69.19 lie inside. The gap is seed noise.
-- **Where the gain comes from.** The abstract ends with "the released edge-GCN can improve accuracy over plain GCN even when it allows immediate reversals". Part of the reason: the released code builds node outputs from **outgoing** edge states only, while the paper's Eq. 4 combines incoming and outgoing states with separate weights. With Eq. 4, the WebKB gain over GCN shrinks by 3.5–4 pp, and on Texas it disappears.
-
-**How to use it:** each block says where it goes by quoting the exact sentence to find (Ctrl+F) in the `.tex` file, since there are no line numbers to go by. Tables use `booktabs` and `\label`, so the existing tables renumber themselves. `park2024` is a placeholder; replace it with our citation key for Park et al.
-
-Sources for all numbers: `my_results/seed_study.md` and `my_results/readout_study.md` on branch `sascha`.
-
----
-
 ## 1. Abstract: after the last sentence
 
 **Find:** `The released edge-GCN can improve accuracy over plain GCN even when it allows immediate reversals.`
